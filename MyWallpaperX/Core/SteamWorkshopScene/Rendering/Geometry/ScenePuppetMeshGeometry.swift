@@ -41,6 +41,8 @@ nonisolated final class ScenePuppetMeshGeometry {
         let renderPipelineState: MTLRenderPipelineState
         let clipping: ScenePuppetClipping?
         let submissions: SceneSourceUpdateStateFIFO<ImageSubmission>?
+        var bindVertices: MTLBuffer?
+        var palettes: [MTLBuffer] = []
         var preparedVertexBufferIndex: Int?
         weak var publicationCommandBuffer: MTLCommandBuffer?
         var vertexCoverageVaries = false
@@ -115,7 +117,8 @@ nonisolated final class ScenePuppetMeshGeometry {
         pipeline: SceneImageLayerPipeline,
         clipping: ScenePuppetClipping? = nil,
         animated: Bool = false,
-        tracksBackgroundBounds: Bool = false
+        tracksBackgroundBounds: Bool = false,
+        skin: ScenePuppetAnimationEvaluator? = nil
     ) -> Result<Output, Failure> {
         guard layerWidth.isFinite, layerHeight.isFinite,
               layerWidth >= 1, layerHeight >= 1 else {
@@ -150,10 +153,22 @@ nonisolated final class ScenePuppetMeshGeometry {
             guard let buffer = device.makeSceneBuffer(
                 bytes: &vertices, length: byteCount, options: .storageModeShared
             ) else { return .failure(.resourceAllocationFailed) }
-            vertexBuffers = [buffer]
+            vertexBuffers = Array(repeating: buffer, count: skin == nil ? 1 : 3)
         }
         let image = ImageGeometry(mesh: mesh, vertexBuffers: vertexBuffers, indexBuffer: indexBuffer,
-            renderPipelineState: pipeline.state, clipping: clipping, animated: animated)
+            renderPipelineState: pipeline.state, clipping: clipping, animated: animated || skin != nil)
+        if let skin {
+            image.bindVertices = skin.preparedVertices.withUnsafeBytes {
+                device.makeSceneBuffer(bytes: $0.baseAddress!, length: $0.count)
+            }
+            image.palettes = vertexBuffers.compactMap { _ in
+                device.makeSceneBuffer(length: skin.boneCount * MemoryLayout<simd_float4x4>.stride,
+                    options: .storageModeShared)
+            }
+            guard image.bindVertices != nil, image.palettes.count == vertexBuffers.count else {
+                return .failure(.resourceAllocationFailed)
+            }
+        }
         image.backgroundBounds = backgroundBounds
         let owner = ScenePuppetMeshGeometry(layerID: layerID, geometry: .image(image))
         return .success(Output(
@@ -197,6 +212,12 @@ nonisolated final class ScenePuppetMeshGeometry {
                     vertices.withUnsafeBytes { bytes in
                         guard let source = bytes.baseAddress else { return }
                         buffer.contents().copyMemory(from: source, byteCount: bytes.count)
+                    }
+                    if image.bindVertices != nil {
+                        let palette = image.palettes[submission.nextVertexBufferIndex]
+                        frame.skinMatrices.withUnsafeBytes { bytes in
+                            palette.contents().copyMemory(from: bytes.baseAddress!, byteCount: bytes.count)
+                        }
                     }
                     submission.nextVertexBufferIndex =
                         (submission.nextVertexBufferIndex + 1) % image.vertexBuffers.count
@@ -255,8 +276,13 @@ nonisolated final class ScenePuppetMeshGeometry {
                 image.submissions == nil || image.publicationCommandBuffer === commandBuffer
             },
             backgroundBounds: tracksBackgroundBounds ? { image.backgroundBounds } : nil,
-            encodeAtlasMesh: image.clipping == nil ? { encoder in
+            encodeAtlasMesh: image.clipping == nil ? { encoder, readsBones in
                 guard let index = image.preparedVertexBufferIndex else { return false }
+                if readsBones {
+                    guard let bind = image.bindVertices else { return false }
+                    encoder.setVertexBuffer(bind, offset: 0, index: 1)
+                    encoder.setVertexBuffer(image.palettes[index], offset: 0, index: 2)
+                }
                 image.drawMesh(encoder, bufferIndex: index)
                 return true
             } : nil,

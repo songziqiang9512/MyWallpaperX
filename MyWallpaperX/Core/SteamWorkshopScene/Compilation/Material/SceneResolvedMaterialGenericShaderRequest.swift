@@ -24,6 +24,7 @@ nonisolated enum SceneResolvedMaterialGenericShaderRequest {
         let defines: [String: Int] = [:]
         let stages: [Stage]
         let usesSourceRasterProjection: Bool?
+        let usesPuppetAtlas: Bool?
     }
 
     private static let exportEnvironment =
@@ -38,7 +39,7 @@ nonisolated enum SceneResolvedMaterialGenericShaderRequest {
         defaultBoundaryColorSlots: Set<Int> = [],
         colorBoundary: SceneShaderColorBoundary? = nil,
         boundTextureSlots: Set<Int> = [],
-        usesSourceRasterProjection: Bool = false
+        usesSourceRasterProjection: Bool = false, usesPuppetAtlas: Bool = false
     ) -> String {
         var data = Data()
         var values = [
@@ -59,6 +60,7 @@ nonisolated enum SceneResolvedMaterialGenericShaderRequest {
             boundTextureSlots.sorted().map(String.init).joined(separator: ","),
             "{}",
         ]
+        if usesPuppetAtlas { values.append("puppet-atlas") }
         if usesSourceRasterProjection { values.append("source-raster-projection") }
         // Build-generated compilerIdentity retires changed producer semantics.
         // Keep request framing identical to the Python worker; private
@@ -82,7 +84,7 @@ nonisolated enum SceneResolvedMaterialGenericShaderRequest {
         defaultBoundaryColorSlots: Set<Int> = [],
         colorBoundary: SceneShaderColorBoundary? = nil,
         boundTextureSlots: Set<Int> = [],
-        usesSourceRasterProjection: Bool = false
+        usesSourceRasterProjection: Bool = false, usesPuppetAtlas: Bool = false
     ) {
 #if DEBUG
         let environment = ProcessInfo.processInfo.environment
@@ -100,7 +102,7 @@ nonisolated enum SceneResolvedMaterialGenericShaderRequest {
                 .init(stage: "vertex", entryPoint: "main", source: vertexSource),
                 .init(stage: "fragment", entryPoint: "main", source: fragmentSource),
             ],
-            usesSourceRasterProjection: usesSourceRasterProjection ? true : nil
+            usesSourceRasterProjection: usesSourceRasterProjection ? true : nil, usesPuppetAtlas: usesPuppetAtlas ? true : nil
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]

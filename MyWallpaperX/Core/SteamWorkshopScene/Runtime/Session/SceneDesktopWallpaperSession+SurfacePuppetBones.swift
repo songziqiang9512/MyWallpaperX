@@ -139,6 +139,19 @@ extension SceneDesktopWallpaperSession.Surface {
         for (layerID, pose) in poseFrame.posesByLayerID {
             guard let layer = layersByID[layerID] else { continue }
             let meshToWorld = pose.meshToWorld
+            if let domain = context.propertyVectorScriptProgram.domain,
+               let rig = mwx_scene_quickjs_rig(domain.handle, Int64(layerID), 0, nil) {
+                pose.localMatrices.withUnsafeBytes {
+                    mwx_scene_quickjs_rig_pose(rig, UInt32(pose.localMatrices.count), $0.bindMemory(to: Float.self).baseAddress)
+                }
+                for (name, frame) in pose.attachmentFrames {
+                    let flip = simd_float4x4(diagonal: SIMD4<Float>(1, -1, 1, 1))
+                    withUnsafeBytes(of: meshToWorld * flip * frame * flip) {
+                        mwx_scene_quickjs_rig_attachment(rig, name, $0.bindMemory(to: Float.self).baseAddress)
+                    }
+                }
+                published = true
+            }
             let configured = try context.configurePuppetBones(
                 layerID: layerID,
                 // Names were installed at launch; frame refresh never reallocates them.

@@ -485,6 +485,39 @@ nonisolated final class SceneScriptScalarProgram: SceneScriptValueOwnerProgramRe
             let hasPendingCallback = changedUserPropertiesJSON != nil
                 || pendingPlaybackEvent != nil || pendingMediaEvent != nil
                 || pendingPropertiesEvent != nil || pendingTimelineEvent != nil
+            if !propertyRefresh, binding.hasAudioRegistration {
+                switch binding.refreshAudio(audioSpectrum) {
+                case .success:
+#if DEBUG
+                    if audioSpectrum.generation > 0, !audioSpectrum.isSilent,
+                       reportedAudioTargets.insert(binding.target).inserted {
+                        let peak = [
+                            audioSpectrum.left.max() ?? 0,
+                            audioSpectrum.right.max() ?? 0,
+                            audioSpectrum.left32.max() ?? 0,
+                            audioSpectrum.right32.max() ?? 0,
+                            audioSpectrum.left64.max() ?? 0,
+                            audioSpectrum.right64.max() ?? 0,
+                        ].max() ?? 0
+                        NSLog(
+                            "MWX SceneScript VM: target=%@ callback=audioBuffersUpdated generation=%llu peak=%.9g route=generic-only",
+                            String(describing: binding.target),
+                            audioSpectrum.generation,
+                            peak
+                        )
+                    }
+#else
+                    break
+#endif
+                case let .failure(failure):
+                    failures[binding.target] = failure
+                    if failure.permanentlyDisablesOwner {
+                        disabledTargets.insert(binding.target)
+                    }
+                    binding.discardLayerMutations()
+                    continue
+                }
+            }
             guard hasPendingCallback || binding.requiresFrameEvaluation(for: frame) else {
                 // A sleeping callback owner still forwards its current typed
                 // input through the prepared value lane. In particular, a
@@ -564,39 +597,6 @@ nonisolated final class SceneScriptScalarProgram: SceneScriptValueOwnerProgramRe
                 ) {
                 case let .success(eventMutations):
                     effects.append(eventMutations)
-                case let .failure(failure):
-                    failures[binding.target] = failure
-                    if failure.permanentlyDisablesOwner {
-                        disabledTargets.insert(binding.target)
-                    }
-                    binding.discardLayerMutations()
-                    continue
-                }
-            }
-            if !propertyRefresh, binding.hasAudioRegistration {
-                switch binding.refreshAudio(audioSpectrum) {
-                case .success:
-#if DEBUG
-                    if audioSpectrum.generation > 0, !audioSpectrum.isSilent,
-                       reportedAudioTargets.insert(binding.target).inserted {
-                        let peak = [
-                            audioSpectrum.left.max() ?? 0,
-                            audioSpectrum.right.max() ?? 0,
-                            audioSpectrum.left32.max() ?? 0,
-                            audioSpectrum.right32.max() ?? 0,
-                            audioSpectrum.left64.max() ?? 0,
-                            audioSpectrum.right64.max() ?? 0,
-                        ].max() ?? 0
-                        NSLog(
-                            "MWX SceneScript VM: target=%@ callback=audioBuffersUpdated generation=%llu peak=%.9g route=generic-only",
-                            String(describing: binding.target),
-                            audioSpectrum.generation,
-                            peak
-                        )
-                    }
-#else
-                    break
-#endif
                 case let .failure(failure):
                     failures[binding.target] = failure
                     if failure.permanentlyDisablesOwner {

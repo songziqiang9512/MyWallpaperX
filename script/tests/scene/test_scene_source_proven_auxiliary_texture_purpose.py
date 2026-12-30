@@ -566,7 +566,7 @@ class SceneSourceProvenAuxiliaryTexturePurposeTests(unittest.TestCase):
                 "phaseExtraUse": "redOnly/nil/nil",
                 "phaseMode": "redOnly/nil/mask",
                 "phaseMaterial": "redOnly/nil/straight-albedo",
-                "phaseHidden": "redOnly/nil/nil",
+                "phaseHidden": "redOnly/nil/preserved-channels",
                 "normalModeUnknown": "missing",
                 "normalProjection": "redGreenOnly/nil/nil",
                 "normalDecode": "unproven/nil/nil",

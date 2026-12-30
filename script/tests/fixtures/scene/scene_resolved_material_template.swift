@@ -235,11 +235,12 @@ private func sourceContracts() -> [String: Bool] {
     func sourceCompile(_ node: SceneResolvedMaterialNode, path: String = "Materials/Source.JSON", passIndex: Int = 5,
                        shader: SceneShaderContract? = nil, provenTargets: Set<SceneDynamicTarget> = [],
                        authoredOnlyUniforms: Set<String> = [],
-                       orthoLights: (Int, Int)? = nil) -> Result<Template, SceneResolvedMaterialFailure> {
+                       orthoLights: (Int, Int)? = nil, boneCount: Int? = nil) -> Result<Template, SceneResolvedMaterialFailure> {
         SceneResolvedMaterialTemplateCompiler.compileSourceMaterial(
             material: node, layerID: 123, materialPath: path, passIndex: passIndex,
             shaderContract: shader ?? contract(node.shaderPath), renderState: state,
             authoredOnlyUniforms: authoredOnlyUniforms,
+            usesPuppetAtlas: boneCount != nil, puppetBoneCount: boneCount,
             orthographicLightCounts: orthoLights,
             provenSceneScriptValueTargets: provenTargets
         )
@@ -307,6 +308,12 @@ private func sourceContracts() -> [String: Bool] {
         "sourceLightScopeRequiresAuthoredComboAndOrtho": legacy?.sourceLighting == nil
             && legacy?.comboValues == ["LIGHTING": 1]
             && template(sourceCompile(source, shader: lightingShader))?.comboValues == ["FLOW": 1],
+        "sourcePaletteFollowsRig": value?.comboValues["SKINNING"] == nil
+            && value?.comboValues["BONECOUNT"] == nil
+            && [9, 181].allSatisfy { size in
+                let mesh = template(sourceCompile(source, boneCount: size))
+                return mesh?.comboValues["SKINNING"] == 1 && mesh?.comboValues["BONECOUNT"] == size
+            },
         "sourceResolved": resolution.isResolved && source.combos == pass.combos && source.renderState.blending == nil && source.renderState.cullMode == nil,
         "sourceNoEffectIdentity": value?.effectContext == nil && value?.graphRole == .init(effectInput: .layerSource, effectOutput: .layerSource, nodeTarget: .layerSource, bindings: []) && value?.compatibilityTarget == .windowsDX11ShaderModel4,
         "sourceSharedTextureProjection": value?.textureSlots.count == 8 && value?.textureSlots[7] == nil

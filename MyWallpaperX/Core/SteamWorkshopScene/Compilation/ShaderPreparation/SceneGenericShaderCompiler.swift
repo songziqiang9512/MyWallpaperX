@@ -33,7 +33,7 @@ nonisolated enum SceneGenericShaderCompiler {
         colorBoundary: SceneShaderColorBoundary? = nil,
         boundTextureSlots: Set<Int> = [],
         normalizedSources: SceneGenericShaderSourceNormalizer.Pair? = nil,
-        usesSourceRasterProjection: Bool = false,
+        usesSourceRasterProjection: Bool = false, usesPuppetAtlas: Bool = false,
         bundle: Bundle = .main
     ) -> Result<Output, Failure> {
         let configuration: SceneGenericShaderCompilerBundle.Configuration
@@ -57,7 +57,7 @@ nonisolated enum SceneGenericShaderCompiler {
                 vertexSource: vertexSource,
                 fragmentSource: fragmentSource,
                 maximumStageSourceBytes: configuration.limits.maximumStageSourceBytes,
-                usesSourceRasterProjection: usesSourceRasterProjection
+                usesSourceRasterProjection: usesSourceRasterProjection, usesPuppetAtlas: usesPuppetAtlas
             ) {
             case let .success(value): normalized = value
             case let .failure(failure):
@@ -91,33 +91,13 @@ nonisolated enum SceneGenericShaderCompiler {
             }
         }
 #endif
-        let fileManager = FileManager.default
-        let workspace = fileManager.temporaryDirectory.appendingPathComponent(
-            "mwx-scene-shader-\(UUID().uuidString)",
-            isDirectory: true
-        )
-        do {
-            try fileManager.createDirectory(
-                at: workspace,
-                withIntermediateDirectories: false,
-                attributes: [.posixPermissions: 0o700]
-            )
-        } catch {
-            return .failure(.workspace)
-        }
-        defer { try? fileManager.removeItem(at: workspace) }
-        let vertexURL = workspace.appendingPathComponent("author.vert")
-        let fragmentURL = workspace.appendingPathComponent("author.frag")
         let compiled: [CompiledStage]
         switch compileStages(
             vertex: normalized.vertex,
             fragment: normalized.fragment,
             authoredVertex: vertexSource,
             authoredFragment: fragmentSource,
-            vertexURL: vertexURL,
-            fragmentURL: fragmentURL,
-            configuration: configuration,
-            workspace: workspace
+            configuration: configuration
         ) {
         case let .success(value): compiled = value
         case let .failure(failure): return .failure(failure)
@@ -175,10 +155,7 @@ nonisolated enum SceneGenericShaderCompiler {
                 fragment: guarded.fragment,
                 authoredVertex: vertexSource,
                 authoredFragment: fragmentSource,
-                vertexURL: vertexURL,
-                fragmentURL: fragmentURL,
-                configuration: configuration,
-                workspace: workspace
+                configuration: configuration
             ) {
             case let .success(value): guardedStages = value
             case let .failure(guardedFailure): return .failure(guardedFailure)
@@ -202,27 +179,42 @@ nonisolated enum SceneGenericShaderCompiler {
         return .success((artifact: artifact, encodedData: data))
     }
 
-    /// Writes both stage sources, links them once, and lowers each stage to
-    /// MSL plus reflection. Shared by the proven and the guarded attempt.
+    static func compileMesh(vertex: String, fragment: String) throws -> (vertex: String, fragment: String) {
+        let config = try SceneGenericShaderCompilerBundle.resolve(bundle: .main).get()
+        let sources = try SceneGenericShaderSourceNormalizer.normalize(vertexSource: vertex, fragmentSource: fragment,
+            maximumStageSourceBytes: config.limits.maximumStageSourceBytes, scriptMesh: true).get()
+        _ = try SceneGenericShaderBoundedLoopWork.evaluate(sources: [sources.vertex, sources.fragment]).get()
+        let stages = try compileStages(vertex: sources.vertex, fragment: sources.fragment,
+            authoredVertex: vertex, authoredFragment: fragment, configuration: config).get()
+        return (stages[0].msl, stages[1].msl)
+    }
+
+    /// Link the stages once and lower each to MSL plus reflection.
     private static func compileStages(
         vertex: String,
         fragment: String,
         authoredVertex: String,
         authoredFragment: String,
-        vertexURL: URL,
-        fragmentURL: URL,
-        configuration: SceneGenericShaderCompilerBundle.Configuration,
-        workspace: URL
+        configuration: SceneGenericShaderCompilerBundle.Configuration
     ) -> Result<[CompiledStage], Failure> {
+        let fileManager = FileManager.default
+        let workspace = fileManager.temporaryDirectory.appendingPathComponent(
+            "mwx-scene-shader-\(UUID().uuidString)",
+            isDirectory: true
+        )
         do {
-            // A guarded retry shares this workspace. Never consume an earlier
-            // attempt if a successful link unexpectedly omits a stage output.
-            for suffix in ["vert", "frag"] {
-                let output = workspace.appendingPathComponent("\(suffix).spv")
-                if FileManager.default.fileExists(atPath: output.path) {
-                    try FileManager.default.removeItem(at: output)
-                }
-            }
+            try fileManager.createDirectory(
+                at: workspace,
+                withIntermediateDirectories: false,
+                attributes: [.posixPermissions: 0o700]
+            )
+        } catch {
+            return .failure(.workspace)
+        }
+        defer { try? fileManager.removeItem(at: workspace) }
+        let vertexURL = workspace.appendingPathComponent("author.vert")
+        let fragmentURL = workspace.appendingPathComponent("author.frag")
+        do {
             try boundedData(vertex, configuration: configuration)
                 .write(to: vertexURL, options: [.atomic])
             try boundedData(fragment, configuration: configuration)

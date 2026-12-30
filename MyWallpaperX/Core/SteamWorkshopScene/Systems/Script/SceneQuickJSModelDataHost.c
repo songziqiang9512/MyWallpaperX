@@ -5,7 +5,7 @@
 #include <string.h>
 #include <strings.h>
 
-#define MODEL_VERTEX_STRIDE (7 * sizeof(float))
+
 
 typedef struct MWXSceneQuickJSModelData {
     uint64_t identity;
@@ -16,6 +16,7 @@ typedef struct MWXSceneQuickJSModelData {
     uint16_t *indices;
     float *pending_vertices;
     uint16_t *pending_indices;
+    uint32_t vertex_stride, material_index;
     size_t vertex_bytes;
     size_t index_bytes;
     uint64_t vertex_revision;
@@ -58,8 +59,8 @@ static void *copy_buffer(JSContext *context, JSValue value, int type,
     return copy;
 }
 
-static bool valid_vertices(const float *data, size_t bytes) {
-    if (data == NULL || bytes % MODEL_VERTEX_STRIDE != 0) return false;
+static bool valid_vertices(const float *data, size_t bytes, uint32_t stride) {
+    if (data == NULL || bytes % stride != 0) return false;
     for (size_t index = 0; index < bytes / sizeof(float); ++index)
         if (!isfinite(data[index])) return false;
     return true;
@@ -88,7 +89,7 @@ static JSValue single_shape(JSContext *context, JSValueConst shapes) {
     return single ? JS_GetPropertyUint32(context, shapes, 0) : JS_UNDEFINED;
 }
 
-static bool prepared_material(JSContext *context, MWXSceneQuickJSDomain *domain, JSValue value) {
+static bool prepared_material(uint32_t *slot, JSContext *context, MWXSceneQuickJSDomain *domain, JSValue value) {
     size_t length = 0;
     const char *path = JS_IsString(value) ? JS_ToCStringLen(context, &length, value) : NULL;
     char *identity = NULL;
@@ -100,6 +101,7 @@ static bool prepared_material(JSContext *context, MWXSceneQuickJSDomain *domain,
             const char *key = domain->model_materials[index];
             if (domain->asset_path_normalizer == NULL ? strcasecmp(key, path) == 0 :
                 (identity != NULL && strcmp(key, identity) == 0)) {
+                *slot = (uint32_t)index;
                 prepared = true;
                 break;
             }
@@ -146,28 +148,40 @@ JSValue mwx_scene_quickjs_create_model_data(
     JSValue format = JS_GetPropertyStr(context, shape, "vertexFormat");
     JSValue count = JS_IsArray(format) ? JS_GetPropertyStr(context, format, "length") : JS_UNDEFINED;
     double field_count = 0;
-    bool supported = JS_IsNumber(count) && JS_ToFloat64(context, &field_count, count) == 0 &&
-        field_count == 2 &&
-        matches_string(context, JS_GetPropertyUint32(context, format, 0), "position") &&
-        matches_string(context, JS_GetPropertyUint32(context, format, 1), "color") &&
-        prepared_material(context, domain, JS_GetPropertyStr(context, shape, "material"));
+    MWXSceneQuickJSModelData value = {0};
+    if (JS_IsNumber(count) && JS_ToFloat64(context, &field_count, count) == 0 &&
+        matches_string(context, JS_GetPropertyUint32(context, format, 0), "position")) {
+        if (field_count == 2 && matches_string(context, JS_GetPropertyUint32(context, format, 1), "color"))
+            value.vertex_stride = 7 * sizeof(float);
+        else if ((field_count == 3 || field_count == 4) &&
+                 matches_string(context, JS_GetPropertyUint32(context, format, 1), "normal") &&
+                 matches_string(context, JS_GetPropertyUint32(context, format, 2), "uv") &&
+                 (field_count == 3 || matches_string(context, JS_GetPropertyUint32(context, format, 3), "color")))
+            value.vertex_stride = (field_count == 3 ? 8 : 12) * sizeof(float);
+    }
     JS_FreeValue(context, count);
     JS_FreeValue(context, format);
-    MWXSceneQuickJSModelData value = {0};
-    if (supported) {
+    bool indexed = true;
+    if (value.vertex_stride && prepared_material(&value.material_index, context, domain,
+                                                 JS_GetPropertyStr(context, shape, "material"))) {
         value.vertices = read_buffer(context, shape, "vertexBuffer", JS_TYPED_ARRAY_FLOAT32,
-                                     &value.vertex_bytes, 65536 * MODEL_VERTEX_STRIDE);
-        if (!JS_HasException(context))
-            value.indices = read_buffer(context, shape, "indexBuffer", JS_TYPED_ARRAY_UINT16,
-                                        &value.index_bytes, 65536 * 3 * sizeof(uint16_t));
+                                     &value.vertex_bytes, 65536 * value.vertex_stride);
+        if (!JS_HasException(context)) {
+            JSValue indices = JS_GetPropertyStr(context, shape, "indexBuffer");
+            indexed = !JS_IsUndefined(indices);
+            if (indexed) value.indices = copy_buffer(context, indices, JS_TYPED_ARRAY_UINT16,
+                                                     &value.index_bytes, 65536 * 3 * sizeof(uint16_t));
+            JS_FreeValue(context, indices);
+        }
         if (!JS_HasException(context))
             value.dynamic_vertices = read_flag(context, shape, "isVertexBufferDynamic");
         if (!JS_HasException(context))
             value.dynamic_indices = read_flag(context, shape, "isIndexBufferDynamic");
     }
     JS_FreeValue(context, shape);
-    if (!valid_vertices(value.vertices, value.vertex_bytes) ||
-        !valid_indices(value.indices, value.index_bytes, value.vertex_bytes / MODEL_VERTEX_STRIDE) ||
+    if (!valid_vertices(value.vertices, value.vertex_bytes, value.vertex_stride) ||
+        (indexed ? !valid_indices(value.indices, value.index_bytes, value.vertex_bytes / value.vertex_stride)
+                 : value.vertex_bytes % (3 * value.vertex_stride) != 0) ||
         JS_HasException(context)) {
         js_free(context, value.vertices);
         js_free(context, value.indices);
@@ -258,9 +272,9 @@ static JSValue apply_data(JSContext *context, JSValueConst handle, int argc, JSV
         context, index_input, JS_TYPED_ARRAY_UINT16, &index_bytes, model->index_bytes) : NULL;
     JS_FreeValue(context, vertex_input);
     JS_FreeValue(context, index_input);
-    if ((has_vertices && (vertex_bytes != model->vertex_bytes || !valid_vertices(vertices, vertex_bytes))) ||
+    if ((has_vertices && (vertex_bytes != model->vertex_bytes || !valid_vertices(vertices, vertex_bytes, model->vertex_stride))) ||
         (has_indices && (index_bytes != model->index_bytes ||
-         !valid_indices(indices, index_bytes, model->vertex_bytes / MODEL_VERTEX_STRIDE))) ||
+         !valid_indices(indices, index_bytes, model->vertex_bytes / model->vertex_stride))) ||
         JS_HasException(context) || model->pending_destroy) {
         js_free(context, vertices);
         js_free(context, indices);
@@ -321,6 +335,8 @@ static void export_model_streams(const MWXSceneQuickJSModelData *model, bool bir
                                  MWXSceneQuickJSModelStreams *streams
 ) {
     streams->identity = model->identity;
+    streams->vertex_stride = model->vertex_stride;
+    streams->material_index = model->material_index;
     if (birth || model->vertices_dirty) {
         streams->vertices = model->pending_vertices != NULL ? model->pending_vertices : model->vertices;
         streams->vertex_bytes = model->vertex_bytes;
@@ -364,6 +380,8 @@ bool mwx_scene_quickjs_install_model_data(MWXSceneQuickJSDomain *domain) {
         JS_DefinePropertyValueStr(context, proto, "applyData",
             JS_NewCFunction(context, apply_data, "applyData", 1), 0) < 0 ||
         JS_DefinePropertyValueStr(context, flags, "POSITION", JS_NewString(context, "position"), 0) < 0 ||
+        JS_DefinePropertyValueStr(context, flags, "NORMAL", JS_NewString(context, "normal"), 0) < 0 ||
+        JS_DefinePropertyValueStr(context, flags, "UV", JS_NewString(context, "uv"), 0) < 0 ||
         JS_DefinePropertyValueStr(context, flags, "COLOR", JS_NewString(context, "color"), 0) < 0) {
         JS_FreeValue(context, proto);
         JS_FreeValue(context, flags);

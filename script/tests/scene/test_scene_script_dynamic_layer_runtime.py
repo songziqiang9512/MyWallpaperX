@@ -70,7 +70,7 @@ extension Harness {
         let before = runtime.preflightOwnerEffects([]).layerPlan
         let layerBudget = runtime.preflightOwnerEffects([
             record(a, otherCount: 255), record(b, [command(.play, 3)]),
-            record(a, [command(.stop, 3), command(.play, 3)])], particleObservations: [8: pin])
+            record(a, [command(.stop, 4), command(.play, 4, 1)])], particleObservations: [8: pin])
         let ordered = runtime.preflightOwnerEffects([
             record(a, [command(.stop, 3)]), record(b, [command(.pause, 2)]),
             record(a, otherCount: 254), record(a, [command(.play, 3)])], particleObservations: [8: pin])
@@ -78,8 +78,8 @@ extension Harness {
             for: [record(a, .init(repeating:command(.stop, 1), count:64)), record(b, [command(.play, 2)])],
             observations: [:], layerPlan: before)
         return [
-            layerBudget.rejectedOwners.map(\.ownerTarget) == [a]
-                && layerBudget.layerPlan.particleTransitions.map(\.action) == [.play],
+            layerBudget.rejectedOwners.isEmpty
+                && layerBudget.layerPlan.particleTransitions.map(\.action) == [.play,.stop,.play],
             ordered.rejectedOwners.isEmpty && ordered.layerPlan.particleTransitions.map(\.action) == [.pause,.stop,.play]
                 && ordered.layerPlan.particleTransitions.map(\.revision) == [1,2,3],
             saturated.outcome.failures.map(\.ownerTarget) == [a,b] && saturated.particleTransitions.isEmpty,
@@ -256,7 +256,7 @@ extension Harness {
             .init(id: 30, visible: true, originXYZ: nil, scaleXYZ: nil, anglesXYZ: nil, contentKind: "sound")
         ], renderOrderLayerIDs: [10,20,30])
         let runtime = SceneScriptDynamicLayerRuntime(descriptor: descriptor, authoredMutationLayerIDs: [],
-            preparedSoundDefinitions: [.init(target: .layer(layerID: 10, field: .volume),
+            preparedHandleDefinitions: [.init(target: .layer(layerID: 10, field: .volume),
                 valueType: .scalar, authoredValue: .scalar(0.25))])
         let schema = runtime.authoredDefinitionRevision
         let preparedGrantsNoHandle = runtime.committedHandleVolumeLayerIDs.isEmpty

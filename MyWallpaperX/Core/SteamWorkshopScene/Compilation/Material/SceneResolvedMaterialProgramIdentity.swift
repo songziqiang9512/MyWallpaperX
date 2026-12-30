@@ -235,7 +235,7 @@ nonisolated extension SceneResolvedMaterialProgram {
     }
 
     nonisolated enum PassRole: String, Hashable {
-        case offscreenOverwrite
+        case offscreenOverwrite, offscreenMeshSourceOver
         case offscreenAttachmentOverwrite
         case terminalSourceOver
         case terminalStraightSourceOver
@@ -260,7 +260,7 @@ nonisolated extension SceneResolvedMaterialProgram {
 
         var terminalReplayBlendMode: Int? {
             switch self {
-            case .offscreenOverwrite, .offscreenAttachmentOverwrite: nil
+            case .offscreenOverwrite, .offscreenMeshSourceOver, .offscreenAttachmentOverwrite: nil
             case .terminalSourceOver, .terminalStraightSourceOver,
                  .terminalAttachmentSourceOver, .terminalAttachmentStraightSourceOver: 0
             case .terminalAdditive, .terminalStraightAdditive: 31

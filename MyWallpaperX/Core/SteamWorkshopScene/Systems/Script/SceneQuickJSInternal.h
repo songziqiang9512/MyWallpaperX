@@ -23,7 +23,7 @@
 #define MWX_SCENE_QUICKJS_MAX_TIMERS 32
 #define MWX_SCENE_QUICKJS_MAX_JOBS_PER_CALLBACK 64
 #define MWX_SCENE_QUICKJS_MAX_UNHANDLED_REJECTIONS 16
-#define MWX_SCENE_QUICKJS_MAX_OWNER_SOURCE_BYTES (256u * 1024u)
+#define MWX_SCENE_QUICKJS_MAX_OWNER_SOURCE_BYTES (2u * 1024u * 1024u)
 #define MWX_SCENE_QUICKJS_MAX_MEDIA_PLAYBACK_COMMANDS 64
 #define MWX_SCENE_QUICKJS_MAX_TEXTURE_ANIMATION_COMMANDS 64
 #define MWX_SCENE_QUICKJS_MAX_PARTICLE_PLAYBACK_COMMANDS 64
@@ -34,7 +34,7 @@
 #define MWX_SCENE_QUICKJS_MAX_DYNAMIC_LAYER_OPERATIONS \
     (MWX_SCENE_QUICKJS_MAX_LAYERS * 2)
 #define MWX_SCENE_QUICKJS_MAX_PUPPET_BONES 256
-#define MWX_SCENE_QUICKJS_MAX_PUPPET_BONE_MUTATIONS 256
+void mwx_scene_quickjs_free_rigs(MWXSceneQuickJSDomain *domain);
 
 enum MWXSceneQuickJSDynamicLayerTopologyOperationKind {
     MWX_SCENE_QUICKJS_DYNAMIC_LAYER_CREATE = 1,
@@ -101,6 +101,7 @@ typedef struct MWXSceneQuickJSLayerAccessHandle {
     uint64_t callback_epoch;
     bool owner_target;
     bool persistent;
+    MWXSceneQuickJSRig *rig;
     // Non-null only during the synchronous CClosure ownership transfer.
     bool *construction_finalized;
 } MWXSceneQuickJSLayerAccessHandle;
@@ -153,10 +154,7 @@ typedef struct MWXSceneQuickJSLayerRecord {
     double color[3];
     double alpha;
     bool particle_instance_available;
-    double particle_alpha;
-    double particle_rate;
-    double particle_count;
-    double particle_size;
+    MWXSceneQuickJSParticleValues particle;
     double volume;
     double point_size;
     int32_t order_index;
@@ -222,10 +220,7 @@ typedef struct MWXSceneQuickJSStagedLayerSnapshot {
     double color[3];
     double alpha;
     bool particle_instance_available;
-    double particle_alpha;
-    double particle_rate;
-    double particle_count;
-    double particle_size;
+    MWXSceneQuickJSParticleValues particle;
     double volume;
     double point_size;
     bool visible;
@@ -253,6 +248,8 @@ typedef struct MWXSceneQuickJSStagedLayerSnapshot {
 
 typedef struct MWXSceneQuickJSAuthoredLayerMutationRecord {
     uint8_t *effect_visible; /* 2 means untouched */
+    MWXSceneQuickJSEffectProperty *effect_properties;
+    uint32_t effect_property_count, effect_property_capacity;
     uint32_t layer_index;
     uint32_t fields;
     bool destroyed;
@@ -260,10 +257,7 @@ typedef struct MWXSceneQuickJSAuthoredLayerMutationRecord {
     double scale[3];
     double angles[3];
     double alpha;
-    double particle_alpha;
-    double particle_rate;
-    double particle_count;
-    double particle_size;
+    MWXSceneQuickJSParticleValues particle;
     double volume;
     double point_size;
     double color[3];
@@ -427,6 +421,7 @@ struct MWXSceneQuickJSDomain {
     bool interrupted;
     MWXSceneQuickJSCancellationCheck cancellation_check;
     void *cancellation_opaque;
+    MWXSceneQuickJSRig *rigs;
     MWXSceneQuickJSLayerRecord *layers;
     uint32_t layer_count;
     uint32_t authored_layer_count;
@@ -641,9 +636,8 @@ struct MWXSceneQuickJSOwner {
     double puppet_bone_local_baseline[MWX_SCENE_QUICKJS_MAX_PUPPET_BONES][16];
     /* Borrowed tail of the render-local allocation, sized by capacity. */
     double (*puppet_bone_render_local_baseline)[16];
-    MWXSceneQuickJSPuppetBoneMutation puppet_bone_mutations[
-        MWX_SCENE_QUICKJS_MAX_PUPPET_BONE_MUTATIONS
-    ];
+    MWXSceneQuickJSPuppetBoneMutation *puppet_bone_mutations;
+    size_t puppet_bone_mutation_capacity;
     bool dynamic_layer_transaction_active;
     bool dynamic_layer_topology_participating;
     size_t dynamic_layer_created_count;
@@ -974,6 +968,9 @@ MWXSceneQuickJSOwner *mwx_scene_quickjs_bound_handle_owner(
     JSContext *, const MWXSceneQuickJSLayerAccessHandle *, bool module_evaluation);
 JSValue mwx_scene_quickjs_owner_bound_closure(
     MWXSceneQuickJSOwner *, JSCClosure *, const char *, int length, int magic);
+JSValue mwx_scene_quickjs_stage_effect_property(JSContext *, MWXSceneQuickJSOwner *,
+    uint32_t layer, uint32_t effect, int argc, JSValueConst *argv);
+bool mwx_scene_quickjs_particle_values_finite(MWXSceneQuickJSParticleValues values);
 bool mwx_scene_quickjs_define_particle_instance(MWXSceneQuickJSOwner *, JSValue,
     uint32_t, bool owner_target, bool persistent);
 MWXSceneQuickJSAuthoredLayerMutationRecord *mwx_scene_quickjs_stage_authored_mutation(MWXSceneQuickJSOwner *, uint32_t);

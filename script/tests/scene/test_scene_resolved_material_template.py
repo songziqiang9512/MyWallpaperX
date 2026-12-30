@@ -379,7 +379,7 @@ class SceneResolvedMaterialTemplateTests(unittest.TestCase):
 
     def test_source_material_uses_real_pass_identity_and_shared_projection(self) -> None:
         self.assert_contracts([
-            "sourceResolved", "sourceNoEffectIdentity", "sourceSharedTextureProjection",
+            "sourcePaletteFollowsRig", "sourceResolved", "sourceNoEffectIdentity", "sourceSharedTextureProjection",
             "sourceSharedUniformProjection", "sourceStateAuthorshipPreserved",
             "sourceScriptProofCannotBorrowAnotherLayerIdentity",
             "sourceGraphBindingRejected", "sourceIdentityRejected",

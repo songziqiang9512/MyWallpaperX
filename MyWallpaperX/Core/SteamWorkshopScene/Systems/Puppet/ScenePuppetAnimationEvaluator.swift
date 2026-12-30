@@ -41,7 +41,7 @@ nonisolated struct ScenePuppetAnimationEvaluator {
     /// The source reader has already validated the four influences and their
     /// sum, so normalize once at load instead of repeating four additions and
     /// divisions for every animated frame.
-    nonisolated private struct PreparedVertex {
+    nonisolated struct PreparedVertex {
         let bindPoint: SIMD3<Float>
         let boneIndices: SIMD4<UInt32>
         let normalizedWeights: SIMD4<Float>
@@ -53,7 +53,7 @@ nonisolated struct ScenePuppetAnimationEvaluator {
     private let inverseBindWorldMatrices: [simd_float4x4]
     let hasAffineBindTransforms: Bool
     private let preparedAnimationsByID: [Int: Result<PreparedAnimation, Error>]
-    private let preparedVertices: [PreparedVertex]
+    let preparedVertices: [PreparedVertex]
     private let morphVertexAddresses: [Int]?
     private let morphTargetCapacity: Int
 

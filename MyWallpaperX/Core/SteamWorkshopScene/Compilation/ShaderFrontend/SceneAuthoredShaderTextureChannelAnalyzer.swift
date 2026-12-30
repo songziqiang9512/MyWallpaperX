@@ -265,7 +265,7 @@ private nonisolated extension SceneAuthoredShaderProgram.TextureBinding.ChannelU
         case .redGreenOnly: 3
         case .redAlphaOnly: 9
         case .alphaOnly: 8
-        case .wholeVector, .unproven: 0
+        case .wholeVector, .resolutionOnly, .unproven: 0
         }
     }
 }

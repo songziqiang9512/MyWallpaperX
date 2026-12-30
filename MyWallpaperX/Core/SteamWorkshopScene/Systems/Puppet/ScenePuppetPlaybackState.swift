@@ -30,6 +30,7 @@ nonisolated final class ScenePuppetPlaybackState {
         }
         let revision: UInt64
         let geometry: Geometry
+        let skinMatrices: [simd_float4x4]
         let backgroundBounds: SIMD4<Float>?
 #if DEBUG
         let boneRevision: UInt64
@@ -95,6 +96,7 @@ nonisolated final class ScenePuppetPlaybackState {
     nonisolated final class ImagePose {
         let mesh: SceneMdlPuppetMesh
         let tracksBackgroundBounds: Bool
+        let usesStaticUVs: Bool
         var backgroundBounds: SIMD4<Float>?
         private(set) var hasBoneAlpha = false
         private(set) var hasMorphCoverage = false
@@ -104,10 +106,11 @@ nonisolated final class ScenePuppetPlaybackState {
         var boneAlphaScratch: [Float]
 
         init(mesh: SceneMdlPuppetMesh, evaluator: ScenePuppetAnimationEvaluator,
-             selection: ScenePuppetAnimationSelection, tracksBackgroundBounds: Bool) {
+             selection: ScenePuppetAnimationSelection, tracksBackgroundBounds: Bool, usesStaticUVs: Bool) {
             self.mesh = mesh
             self.tracksBackgroundBounds = tracksBackgroundBounds
-            coverageScratch = Array(repeating: 1, count: mesh.vertices.count)
+            self.usesStaticUVs = usesStaticUVs
+            coverageScratch = usesStaticUVs ? [] : Array(repeating: 1, count: mesh.vertices.count)
             boneAlphaScratch = Array(repeating: 1, count: evaluator.boneCount)
             adopt(selection, evaluator: evaluator)
         }
@@ -150,6 +153,7 @@ nonisolated final class ScenePuppetPlaybackState {
     /// vertex reuse alone still left two bone-count-sized arrays allocated for
     /// every changed frame on large rigs.
     private var localMatrixScratch: [simd_float4x4]
+    var publishesSkinMatrices = false
     private var skinMatrixScratch: [simd_float4x4]
     private var worldMatrixScratch: [simd_float4x4]
     /// Membership changes resize signatures; ordinary frames reuse them.
@@ -178,11 +182,11 @@ nonisolated final class ScenePuppetPlaybackState {
         evaluator: ScenePuppetAnimationEvaluator,
         selection: ScenePuppetAnimationSelection,
         attachments: [SceneMdlPuppetAttachment],
-        tracksBackgroundBounds: Bool = false
+        tracksBackgroundBounds: Bool = false, usesStaticUVs: Bool = false
     ) -> ScenePuppetPlaybackState {
         ScenePuppetPlaybackState(layerID: layerID,
             geometry: .image(ImagePose(mesh: mesh, evaluator: evaluator, selection: selection,
-                tracksBackgroundBounds: tracksBackgroundBounds)),
+                tracksBackgroundBounds: tracksBackgroundBounds, usesStaticUVs: usesStaticUVs)),
             selection: selection, evaluator: evaluator, attachments: attachments)
     }
 
@@ -199,11 +203,13 @@ nonisolated final class ScenePuppetPlaybackState {
             backgroundBounds = nil
         }
 #if DEBUG
-        return RenderFrame(revision: renderRevision, geometry: output, backgroundBounds: backgroundBounds,
+        return RenderFrame(revision: renderRevision, geometry: output, skinMatrices: publishesSkinMatrices ? skinMatrixScratch : [],
+            backgroundBounds: backgroundBounds,
             boneRevision: preparedBoneRevision ?? boneRevision,
             scriptWritten: boneWrittenInFrame && preparedBoneRevision == boneRevision)
 #else
-        return RenderFrame(revision: renderRevision, geometry: output, backgroundBounds: backgroundBounds)
+        return RenderFrame(revision: renderRevision, geometry: output, skinMatrices: publishesSkinMatrices ? skinMatrixScratch : [],
+            backgroundBounds: backgroundBounds)
 #endif
     }
 
@@ -215,6 +221,7 @@ nonisolated final class ScenePuppetPlaybackState {
         frameIndex: UInt64? = nil
     ) -> [String: simd_float4x4] {
         adoptMembership(animationFrame)
+        if case let .image(image) = geometry, image.usesStaticUVs && !publishesSkinMatrices { return [:] }
         let frameSamples = animationFrame.samples
         guard frameSamples.count == selection.clips.count else {
             if case let .direct(direct) = geometry {
@@ -267,6 +274,13 @@ nonisolated final class ScenePuppetPlaybackState {
                     try evaluator.applyOverrides(renderBoneOverrides, to: &localMatrixScratch,
                                                  worlds: &worldMatrixScratch)
                     evaluatedPose?.boneRevision = boneRevision
+                }
+                if image.usesStaticUVs {
+                    try evaluator.writeSkinMatrices(selection: selection, frameSamples: frameSamples,
+                        localMatricesScratch: &localMatrixScratch, skinMatricesScratch: &skinMatrixScratch,
+                        worldMatricesScratch: &worldMatrixScratch, boneOverrides: renderBoneOverrides,
+                        blends: animationFrame.blends, poseAlreadyWritten: hasCurrentPose)
+                    break
                 }
                 if image.hasBoneAlpha {
                     try evaluator.writeVertexCoverages(

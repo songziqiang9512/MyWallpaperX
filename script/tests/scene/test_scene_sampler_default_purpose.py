@@ -628,7 +628,7 @@ private func selfCompositeSelections(_ device: MTLDevice) throws -> [String: Boo
         mappedSize: CGSize(width: 2, height: 2), uvTransform: .identity, sampling: .linearClamp)
     func select(_ candidates: [Template.TextureCandidate], identity: Graph.TextureIdentity = ingress,
                 expected: Graph.TextureIdentity? = ingress, mode: Schema.TextureMode = .regular,
-                defaultTexture: Schema.DefaultTexture? = nil,
+                defaultTexture: Schema.DefaultTexture? = nil, hidden: Bool = false,
                 verifyVariantKey: Bool = false,
                 entries: [SceneFrameTextureIdentity: SceneFrameTextureLookupStatus] = [:]) throws -> SceneResolvedMaterialTextureSelection.Entry {
         var slots = Array<Template.TextureSlot?>(repeating: nil, count: 8)
@@ -640,7 +640,7 @@ private func selfCompositeSelections(_ device: MTLDevice) throws -> [String: Boo
             effectContext: expected.map { .init(key: owner, input: $0) },
             shaderContract: shader, diagnosticProvenance: original.diagnosticProvenance)!
         let active = Schema.Sampler(name: "g_Texture0", slot: 0, mode: mode, materialKey: nil,
-            isHidden: false, defaultTexture: defaultTexture, readinessCombo: nil)
+            isHidden: hidden, defaultTexture: defaultTexture, readinessCombo: nil)
         let graphFacts = Schema.graphInputSourceSlotFacts(
             template: value, samplers: [0: active], inputIdentity: identity)
         let facts = SceneResolvedMaterialVariantCache.prepareTextureSelectionFacts(
@@ -691,6 +691,18 @@ private func selfCompositeSelections(_ device: MTLDevice) throws -> [String: Boo
         result["mixed-" + name + "UsesPrior"] = selected(try select([a, override], mode: .rgbMask, verifyVariantKey: true,
             entries: [userIdentity: status]), .graph(ingress), fact: true)
     }
+    for path in [overridePath, SceneVFSAssetPath("fixtures/renamed-placeholder")!] {
+        result["hidden-input-" + path.value] = selected(
+            try select([], defaultTexture: .asset(path), hidden: true, verifyVariantKey: true),
+            .graph(ingress), fact: true, provenance: .implicitFramebuffer)
+        let visible = try select([], defaultTexture: .asset(path))
+        if case let .reference(.asset(asset), _, .shaderDefault, nil) = visible {
+            result["visible-default-" + path.value] = asset == path
+        } else { result["visible-default-" + path.value] = false }
+    }
+    result["typedHiddenDefault"] = selected(
+        try select([], defaultTexture: .asset(preservedDefault), hidden: true),
+        .asset(preservedDefault), purpose: .preservedChannels, provenance: .shaderDefault)
     for suffix in ["a", "b"] {
         let target = Schema.DefaultTexture.internalTarget(Schema.renderTargetDefault(authoredName: "_rt_imageLayerComposite_81_" + suffix))
         result["default-" + suffix + "UsesPrior"] = selected(try select([], defaultTexture: target), .graph(ingress), fact: true, provenance: .shaderDefault)
@@ -937,14 +949,9 @@ class SceneSamplerDefaultPurposeTests(unittest.TestCase):
         cls.temporary_directory.cleanup()
 
     def test_inherited_purpose_reaches_selection_and_program_identity(self) -> None:
-        self.assertEqual(
-            [key for key, value in self.result["positive"].items() if not value],
-            [], self.result,
-        )
-        self.assertEqual(
-            [key for key, value in self.result["identity"].items() if not value],
-            [], self.result,
-        )
+        for group in ("positive", "identity"):
+            with self.subTest(group=group):
+                self.assertTrue(all(self.result[group].values()), self.result[group])
 
     def test_conflict_source_typed_internal_and_inactive_stay_closed(self) -> None:
         self.assertEqual(
@@ -977,12 +984,8 @@ class SceneSamplerDefaultPurposeTests(unittest.TestCase):
             self.result["productChain"],
             {
                 "catalogStates": True,
-                "staticPublication": True,
-                "staticSelection": True,
-                "staticProgramIdentity": True,
-                "animatedPublication": True,
-                "animatedSelection": True,
-                "animatedProgramIdentity": True,
+                **{prefix + check: True for prefix in ("static", "animated")
+                   for check in ("Publication", "Selection", "ProgramIdentity")},
                 "animatedPublicationUVChanges": True,
                 "animatedContentGenerationChanges": True,
                 "authoredUniformBytesStable": True,

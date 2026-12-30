@@ -36,6 +36,7 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
         let type: String
         let name: String
         let count: Int?
+        var isSkinPalette = false
     }
 
     nonisolated private struct ParsedStage {
@@ -65,7 +66,7 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
         // noise, not an unsupported declaration: a real workshop shader
         // (`varying vec2 v_TexCoord; ` with no annotation) was rejected here
         // and lost its effect to the shared-backend fallback.
-        #"^\s*(uniform|attribute|varying)\s+([A-Za-z_][A-Za-z0-9_]*)\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s*\.\s*[A-Za-z_][A-Za-z0-9_]*)?(?:\s*\[\s*([0-9]+)\s*\])?\s*;\s*(?://.*)?$"#
+        #"^\s*(uniform|attribute|varying)\s+([A-Za-z_][A-Za-z0-9_]*)\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s*\.\s*[A-Za-z_][A-Za-z0-9_]*)?(?:\s*\[\s*([0-9]+|BONECOUNT)\s*\])?\s*;\s*(?://.*)?$"#
     )
 
     /// Product callers supply shared BackendCanonicalizer compiler sources.
@@ -75,7 +76,7 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
         vertexSource: String,
         fragmentSource: String,
         maximumStageSourceBytes: Int,
-        usesSourceRasterProjection: Bool = false
+        usesSourceRasterProjection: Bool = false, usesPuppetAtlas: Bool = false, scriptMesh: Bool = false
     ) -> Result<Pair, Failure> {
         guard !vertexSource.isEmpty, !fragmentSource.isEmpty,
               vertexSource.utf8.count <= maximumStageSourceBytes,
@@ -134,6 +135,7 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
                 "vertex": try parse(storageVertexSource, stage: "vertex"),
                 "fragment": parsedFragment,
             ]
+            var readsBones = false
             var uniforms: [String: Shape] = [:]
             var uniformStages: [String: String] = [:]
             var samplers: [String: Int] = [:]
@@ -150,6 +152,10 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
                     let shape = Shape(type: item.type, count: item.count)
                     switch item.storage {
                     case "uniform":
+                        if usesPuppetAtlas && item.isSkinPalette {
+                            readsBones = true
+                            continue
+                        }
                         if item.type.hasPrefix("sampler") {
                             guard item.type == "sampler2D", item.count == nil,
                                   let slot = SceneShaderSourceTextFacts.textureSlot(item.name) else {
@@ -215,10 +221,17 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
                     }
                 }
             }
+            if readsBones {
+                for (name, type) in [("a_BlendIndices", "uvec4"), ("a_BlendWeights", "vec4")] {
+                    if let shape = attributes.removeValue(forKey: name), shape.type != type {
+                        throw Failure.attributeUnsupported
+                    }
+                }
+            }
             let extraAttributes = attributes.keys.filter {
                 $0 != "a_Position" && $0 != "a_TexCoord"
             }
-            if !extraAttributes.isEmpty, let vertex = parsed["vertex"] {
+            if !scriptMesh, !extraAttributes.isEmpty, let vertex = parsed["vertex"] {
                 let referenceSource = (vertex.declarationLines + [vertex.body]).joined(separator: "\n")
                 let references = SceneAuthoredShaderSyntaxAnalyzer.analyzeForTypeConversions(
                     lexerOutput: SceneAuthoredShaderLexer.lex(source: referenceSource, stage: .vertex),
@@ -244,10 +257,13 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
                ) {
                 attributes["a_TexCoord"] = Shape(type: "vec2", count: nil)
             }
-            guard attributes == [
-                "a_Position": Shape(type: "vec3", count: nil),
-                "a_TexCoord": Shape(type: "vec2", count: nil),
-            ] else { throw Failure.attributeUnsupported }
+            let meshInputs = ["a_Position", "a_Normal", "a_TexCoord", "a_Color"]
+            if scriptMesh {
+                guard Set(samplers.keys).isSubset(of: ["g_Texture0"]),
+                      Set(uniforms.keys).isSubset(of: ["g_ModelViewProjectionMatrix", "g_Color4", "g_Alpha"]),
+                      attributes.keys.allSatisfy(meshInputs.contains) else { throw Failure.attributeUnsupported }
+            } else if attributes != ["a_Position": Shape(type: "vec3", count: nil),
+                                     "a_TexCoord": Shape(type: "vec2", count: nil)] { throw Failure.attributeUnsupported }
             guard stageVaryings["fragment", default: []]
                 .isSubset(of: stageVaryings["vertex", default: []]) else {
                 throw Failure.stageLinkMismatch
@@ -399,20 +415,19 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
                 throw Failure.varyingUnsupported
             }
             fragment.body = mutableVaryings.source
-            let usesTargetPixelPosition = usesSourceRasterProjection || maskedContainsWord(
-                "g_ModelViewProjectionMatrix", in: vertex.body
-            )
-            guard let injected = injectVertexMain(
-                vertex.body,
-                usesTargetPixelPosition: usesTargetPixelPosition,
-                sourceRasterProjection: usesSourceRasterProjection ? sourceRasterProjection : nil
-            ) else {
-                throw Failure.vertexMain
+            let usesTargetPixelPosition = usesSourceRasterProjection || maskedContainsWord("g_ModelViewProjectionMatrix", in: vertex.body)
+            let buildsLayer = usesPuppetAtlas && !maskedContainsWord("a_Position", in: vertex.body)
+            if usesPuppetAtlas {
+                guard let body = meshVertex(vertex.body, buildsLayer: buildsLayer, readsBones: readsBones, projection: usesSourceRasterProjection ? sourceRasterProjection : nil) else { throw Failure.vertexMain }
+                vertex.body = body
+            } else if !scriptMesh {
+                guard let injected = injectVertexMain(vertex.body, usesTargetPixelPosition: usesTargetPixelPosition,
+                    sourceRasterProjection: usesSourceRasterProjection ? sourceRasterProjection : nil)
+                else { throw Failure.vertexMain }
+                vertex.body = injected
             }
-            vertex.body = injected
             parsed["vertex"] = vertex
             parsed["fragment"] = fragment
-
             let activeUniforms = uniforms.keys.filter { name in
                 if scopedUniforms.contains(name) { return collisions.contains(name) }
                 return maskedContainsWord(name, in: fragment.body) || maskedContainsWord(name, in: vertex.body)
@@ -425,6 +440,9 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
                  "    vec4 mwxVertexCoordinates23;"]
             if usesSourceRasterProjection {
                 uniformLines.append("    mat4 \(sourceRasterProjection);")
+            }
+            if scriptMesh {
+                uniformLines = ["mat4 g_ModelViewProjectionMatrix;", "vec4 g_Color4;", "float g_Alpha;"]
             }
             let varyingOrder = varyings.keys.sorted()
             var nextLocation = 0
@@ -476,16 +494,7 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
                     // scalar-first overload.
                     "#define rsqrt(x) (inversesqrt(x))",
                     "#define exp10(x) (exp2((x) * 3.3219280948873623))",
-                    // fmod must keep the backend's trunc semantics: the
-                    // result takes the sign of x, while GLSL mod takes the
-                    // sign of y. The expansion is the HLSL formula verbatim
-                    // (x - y*trunc(x/y)); the floor variant is the registered
-                    // semantic trap and flips the sign in the mixed-sign
-                    // quadrants. Both arguments divide by zero into NaN on
-                    // both sides of the toolchain, so the edge matches. y is
-                    // evaluated twice by the macro — harmless for the pure
-                    // expressions GLSL arithmetic is, and the corpus call
-                    // sites are pure; keep it that way.
+                    // fmod uses truncation, preserving the dividend sign for negative inputs.
                     "#define fmod(x, y) ((x) - (y) * trunc((x) / (y)))",
                     "layout(std140, set = 0, binding = 8) uniform MWXUniforms {",
                 ]
@@ -493,6 +502,11 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
                 lines.append("};")
                 lines.append(contentsOf: SceneGenericShaderTextureSamplingNormalizer.supportLines())
                 lines.append(contentsOf: samplerLines)
+                if scriptMesh && stage == "vertex" {
+                    for (slot, name) in meshInputs.enumerated() where attributes[name] != nil {
+                        lines.append("layout(location = \(slot)) in \(attributes[name]!.type) \(name);")
+                    }
+                }
                 lines.append(contentsOf: interface)
                 lines.append(value.body)
                 return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
@@ -509,45 +523,15 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
                 localizedMutableFragmentVaryings:
                     mutableVaryings.localizedNames,
                 activeAudioSpectrumArrays: activeAudioSpectrumArrays,
-                vertexPositionInput: usesTargetPixelPosition ? .targetPixels : .clipSpace
+                vertexPositionInput: readsBones ? (buildsLayer ? .skinnedLayer : .skinnedAtlas)
+                    : buildsLayer ? .puppetLayer : usesPuppetAtlas ? .puppetAtlas
+                    : usesTargetPixelPosition ? .targetPixels : .clipSpace
             ))
         } catch let failure as Failure {
             return .failure(failure)
         } catch {
             return .failure(.declarationUnsupported)
         }
-    }
-
-    /// Fragment derivatives are authored under HLSL names. Rewrite calls, not
-    /// symbols: a variable or author function named ddx/ddy keeps its identity.
-    private static func rewriteFragmentDerivativeCalls(_ source: String) -> String {
-        let masked = lexicalMask(source)
-        let declarations = SceneShaderSourceTextFacts.matches(
-            #"\b([A-Za-z_]\w*)\s+(ddx|ddy)\b"#,
-            in: masked
-        )
-        var declaredNames = Set(declarations.compactMap { match -> String? in
-            guard let type = SceneShaderSourceTextFacts.capture(match, 1, in: masked),
-                  !["return", "else", "do", "case"].contains(type) else { return nil }
-            return SceneShaderSourceTextFacts.capture(match, 2, in: masked)
-        })
-        // Comma declarators and other value references can shadow a builtin
-        // without repeating its type. Keep an ambiguous name unchanged.
-        declaredNames.formUnion(SceneShaderSourceTextFacts.matches(
-            #"\b(ddx|ddy)\b(?!\s*\()"#, in: masked
-        ).compactMap { SceneShaderSourceTextFacts.capture($0, 1, in: masked) })
-        var result = source
-        for match in SceneShaderSourceTextFacts.matches(
-            #"\b(ddx|ddy)(?=\s*\()"#, in: masked
-        ).reversed() {
-            guard let range = Range(match.range, in: masked),
-                  let replacement = Range(match.range, in: result),
-                  !declaredNames.contains(String(masked[range])),
-                  !hasMemberPrefix(before: range.lowerBound, in: masked) else { continue }
-            result.replaceSubrange(replacement,
-                with: masked[range] == "ddx" ? "dFdx" : "dFdy")
-        }
-        return result
     }
 
     private static func parse(
@@ -576,8 +560,6 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
                 kept.append(line)
                 continue
             }
-            let count = Int(capture(match, 4, in: line))
-            if let count, !(1 ... 128).contains(count) { throw Failure.arrayUnsupported }
             let kind: SceneShaderContract.StageKind = stage == "vertex" ? .vertex : .fragment
             let lexical = SceneAuthoredShaderLexer.lex(source: line, stage: kind)
             guard lexical.diagnostics.isEmpty,
@@ -589,11 +571,12 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
                   ), item.range.upperBound == lexical.tokens.count else {
                 throw Failure.declarationUnsupported
             }
+            if let count = item.arraySize, !item.isSkinPalette && count > 128 { throw Failure.arrayUnsupported }
             let type = item.typeName
             let name = item.name
             let storageName = storage.rawValue
             let value = Declaration(
-                storage: storageName, type: type, name: name, count: item.arraySize
+                storage: storageName, type: type, name: name, count: item.arraySize, isSkinPalette: item.isSkinPalette
             )
             let identity = "\(storageName)|\(name)"
             if let previous = seen[identity] {
@@ -846,40 +829,36 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
         return result
     }
 
-    private static func injectVertexMain(
-        _ source: String,
-        usesTargetPixelPosition: Bool,
-        sourceRasterProjection: String?
-    ) -> String? {
-        let regex = try! NSRegularExpression(pattern: #"\bvoid\s+main\s*\(\s*\)\s*\{"#)
-        let range = NSRange(source.startIndex..., in: source)
-        guard regex.numberOfMatches(in: source, range: range) == 1 else { return nil }
-        let positionExpression = usesTargetPixelPosition
-            ? "(mwxPosition - vec2(0.5)) * mwxRenderSize"
-            : "mwxPosition * 2.0 - vec2(1.0)"
-        let entry = sourceRasterProjection == nil ? "main" : "mwxSourceAuthorVertex"
-        let injected = regex.stringByReplacingMatches(
-            in: source,
-            range: range,
-            withTemplate: """
-void \(entry)() {
-    vec2 mwxCoordinates[4] = vec2[4](
-        mwxVertexCoordinates01.xy, mwxVertexCoordinates01.zw,
-        mwxVertexCoordinates23.xy, mwxVertexCoordinates23.zw);
-    vec2 a_TexCoord = mwxCoordinates[gl_VertexIndex];
-    vec2 mwxPosition = vec2(a_TexCoord.x, 1.0 - a_TexCoord.y);
-    vec3 a_Position = vec3(\(positionExpression), 0.0);
-"""
+    /// Fragment derivatives are authored under HLSL names. Rewrite calls, not
+    /// symbols: a variable or author function named ddx/ddy keeps its identity.
+    private static func rewriteFragmentDerivativeCalls(_ source: String) -> String {
+        let masked = lexicalMask(source)
+        let declarations = SceneShaderSourceTextFacts.matches(
+            #"\b([A-Za-z_]\w*)\s+(ddx|ddy)\b"#,
+            in: masked
         )
-        guard let sourceRasterProjection else { return injected }
-        return injected + """
-
-
-void main() {
-    \(entry)();
-    gl_Position = \(sourceRasterProjection) * gl_Position;
-}
-"""
+        var declaredNames = Set(declarations.compactMap { match -> String? in
+            guard let type = SceneShaderSourceTextFacts.capture(match, 1, in: masked),
+                  !["return", "else", "do", "case"].contains(type) else { return nil }
+            return SceneShaderSourceTextFacts.capture(match, 2, in: masked)
+        })
+        // Comma declarators and other value references can shadow a builtin
+        // without repeating its type. Keep an ambiguous name unchanged.
+        declaredNames.formUnion(SceneShaderSourceTextFacts.matches(
+            #"\b(ddx|ddy)\b(?!\s*\()"#, in: masked
+        ).compactMap { SceneShaderSourceTextFacts.capture($0, 1, in: masked) })
+        var result = source
+        for match in SceneShaderSourceTextFacts.matches(
+            #"\b(ddx|ddy)(?=\s*\()"#, in: masked
+        ).reversed() {
+            guard let range = Range(match.range, in: masked),
+                  let replacement = Range(match.range, in: result),
+                  !declaredNames.contains(String(masked[range])),
+                  !hasMemberPrefix(before: range.lowerBound, in: masked) else { continue }
+            result.replaceSubrange(replacement,
+                with: masked[range] == "ddx" ? "dFdx" : "dFdy")
+        }
+        return result
     }
 
     /// Some valid prepared programs exceed the bounded syntax analyzer's

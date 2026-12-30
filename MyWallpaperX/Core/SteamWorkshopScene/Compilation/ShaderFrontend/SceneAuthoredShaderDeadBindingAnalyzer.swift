@@ -127,16 +127,8 @@ nonisolated enum SceneAuthoredShaderDeadBindingAnalyzer {
                        boundTextureSlots: boundTextureSlots).activeSamplerNames
     }
 
-    /// Projects active sampler names for schema construction when the bounded
-    /// frontend is otherwise healthy but a runtime loop remains unresolved.
-    ///
-    /// The normal `activeSamplerNames` path intentionally returns `nil` for a
-    /// dynamic loop so executable frontend admission remains fail-closed.  A
-    /// prepared generic artifact still needs a conservative resource schema in
-    /// order to report the actual sampler envelope, however.  In that narrow
-    /// case we lex top-level sampler declarations and retain every lexical use;
-    /// this is an over-approximation for metadata only and never authorizes
-    /// frontend compilation or execution.
+    /// Resource discovery must also cover programs outside the bounded parser.
+    /// Lexical use only seeds the schema. Compiler reflection still selects bindings.
     static func activeSamplerNamesForSchema(
         vertexSource: String,
         fragmentSource: String,
@@ -152,16 +144,6 @@ nonisolated enum SceneAuthoredShaderDeadBindingAnalyzer {
             return names
         }
 
-        let (vertex, fragment) = syntaxOutputs(
-            vertexSource: vertexSource,
-            fragmentSource: fragmentSource,
-            runtimeLoopBounds: runtimeLoopBounds
-        )
-        let diagnostics = vertex.diagnostics + fragment.diagnostics
-        guard !diagnostics.isEmpty,
-              diagnostics.allSatisfy({ $0.code == .dynamicLoop }) else {
-            return nil
-        }
         let vertexLex = SceneAuthoredShaderLexer.lex(
             source: vertexSource,
             stage: .vertex

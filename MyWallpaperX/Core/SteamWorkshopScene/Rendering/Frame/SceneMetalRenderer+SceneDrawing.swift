@@ -472,7 +472,8 @@ nonisolated extension SceneMetalRenderer {
             -> [SceneResolvedMaterialRuntimeBridge.SourceMaterialConsumer] {
             if let sourceConsumers { return sourceConsumers }
             let demanded = orderedLayers.compactMap { layer -> SceneResolvedMaterialRuntimeBridge.SourceMaterialConsumer? in
-                guard let consumer = runtime.sourceMaterialConsumer(layerID: layer.id, modelPath: layer.imagePath) else { return nil }
+                guard var consumer = runtime.sourceMaterialConsumer(layerID: layer.id, modelPath: layer.imagePath) else { return nil }
+                consumer.renderSize = layer.renderSizeWH
                 let needed = frameVisibleLayerIDs.contains(layer.id) || sourcePlan.baseMaterialProviderLayerIDs.contains(layer.id)
                     || dependencyRuntime.providerBindingsByLayerID[layer.id]?.contains {
                         resolvedMaterialFrameTargetPlans[$0.consumerLayerID] != nil

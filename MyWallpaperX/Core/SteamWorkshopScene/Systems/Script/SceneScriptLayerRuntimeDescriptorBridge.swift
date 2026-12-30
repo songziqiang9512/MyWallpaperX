@@ -205,13 +205,31 @@ nonisolated extension SceneScriptQuickJSDomain {
                     }
                     return authored?.value?.scalarValue ?? 1
                 }
+                let authored = layer.particleInstanceOverride
+                func vector(_ field: SceneDynamicParticleField, _ bound: SceneParticleBoundValue?,
+                            fallback: Double) -> SIMD3<Double> {
+                    if case let .vector3(x, y, z)? = snapshot[.particle(layerID: layer.id, field: field)]?.value {
+                        return .init(x, y, z)
+                    }
+                    if case let .vector(v)? = bound?.value, v.count == 3 { return .init(v[0], v[1], v[2]) }
+                    return .init(repeating: fallback)
+                }
+                let rgb = vector(.normalizedColor, authored?.normalizedColor, fallback: 1)
+                var values = MWXSceneQuickJSParticleValues()
+                values.alpha = instanceScalar(.alpha, authored: authored?.alpha)
+                values.rate = instanceScalar(.rate, authored: authored?.rate)
+                values.count = instanceScalar(.count, authored: authored?.count)
+                values.size = instanceScalar(.size, authored: authored?.size)
+                values.speed = instanceScalar(.speed, authored: authored?.speed)
+                values.lifetime = instanceScalar(.lifetime, authored: authored?.lifetime)
+                values.brightness = instanceScalar(.brightness, authored: authored?.brightness)
+                values.colorn = (rgb.x, rgb.y, rgb.z)
+                for index in 0..<8 {
+                    values[point: index] = vector(.controlPoint(index), authored?.controlPoints[index], fallback: 0)
+                }
                 let instanceResult = mwx_scene_quickjs_domain_update_layer_particle_instance(
                     handle, UInt32(index), particleInstanceLayerIDs.contains(layer.id) ? 1 : 0,
-                    instanceScalar(.alpha, authored: layer.particleInstanceOverride?.alpha),
-                    instanceScalar(.rate, authored: layer.particleInstanceOverride?.rate),
-                    instanceScalar(.count, authored: layer.particleInstanceOverride?.count),
-                    instanceScalar(.size, authored: layer.particleInstanceOverride?.size),
-                    &diagnostic, diagnostic.count
+                    values, &diagnostic, diagnostic.count
                 )
                 guard instanceResult == MWX_SCENE_QUICKJS_OK else {
                     throw layerSnapshotFailure(instanceResult, diagnostic: diagnostic)

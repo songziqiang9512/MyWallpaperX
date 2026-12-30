@@ -379,7 +379,7 @@ nonisolated extension SceneGraphExecutionState {
             guard let value = observed[target.identity],
                   let firstWrite = value.firstWrite,
                   let lastWrite = value.lastWrite else { return false }
-            let canRequireHistory = value.firstRead.map { $0 <= firstWrite } ?? false
+            let canRequireHistory = target.isUnique || (value.firstRead.map { $0 <= firstWrite } ?? false)
             return target.lifetime.firstWriteNodeIndex == firstWrite
                 && target.lifetime.lastWriteNodeIndex == lastWrite
                 && target.lifetime.firstReadNodeIndex == value.firstRead

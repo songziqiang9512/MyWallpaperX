@@ -129,11 +129,17 @@ nonisolated extension SceneResolvedMaterialVariantCache {
                 } else {
                     terminalOverride = false
                 }
+                let hasMediaFallback: Bool
+                if isLayerSourceMaterial, ordinal > 0, samplers[slot.index]?.mode == .regular,
+                   case let .provider(.system(name)) = candidate.reference,
+                   case .asset = slot.candidates[ordinal - 1].reference {
+                    hasMediaFallback = SceneTextureProviderIdentity.mediaThumbnail(forSystemName: name) != nil
+                } else { hasMediaFallback = false }
                 return .init(
                     graphInputSourceFact: sourceFact,
                     preservesAbsentOverride: terminalOverride,
-                    defersUnreadyOptionalPromotion:
-                        mixed[slot.index]?.optionalInput.matches(candidate.reference) == true
+                    defersUnreadyOptionalPromotion: hasMediaFallback
+                        || mixed[slot.index]?.optionalInput.matches(candidate.reference) == true
                 )
             }
         }
@@ -149,6 +155,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
             let purpose: SceneTextureLoadPurpose?
             switch sampler.defaultTexture {
             case let .asset(path):
+                if graphInputSourceSlotFacts[slot]?.provenance == .implicitMissingAlias { continue }
                 reference = .asset(path)
                 purpose = SceneResolvedMaterialShaderSchema.purpose(for: reference, sampler: sampler)
                 noiseFallback = SceneStockTextureSemanticRegistry.canSubstituteNoise(

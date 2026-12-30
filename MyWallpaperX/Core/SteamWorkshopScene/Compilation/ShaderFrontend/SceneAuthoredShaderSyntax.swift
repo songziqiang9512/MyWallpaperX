@@ -12,6 +12,7 @@ nonisolated struct SceneAuthoredShaderSyntaxUnit {
         let typeName: String
         let name: String
         let arraySize: Int?
+        var isSkinPalette = false
         let range: Range<Int>
         let line: Int
     }
@@ -347,14 +348,15 @@ nonisolated enum SceneAuthoredShaderSyntaxAnalyzer {
             cursor += 2
         }
         var arraySize: Int?
+        var isSkinPalette = false
         if tokens[cursor].text == "[" {
-            guard cursor + 2 < tokens.count,
-                  let size = Int(tokens[cursor + 1].text),
-                  size > 0,
-                  tokens[cursor + 2].text == "]" else {
-                return nil
-            }
-            arraySize = size
+            guard cursor + 2 < tokens.count, tokens[cursor + 2].text == "]" else { return nil }
+            let bound = tokens[cursor + 1].text
+            // The mesh supplies the palette length. It is not a fixed-size uniform block.
+            isSkinPalette = stage == .vertex && storage == .uniform && name == "g_Bones" && typeName == "mat4x3"
+            if let size = Int(bound), size > 0 {
+                arraySize = size
+            } else if !isSkinPalette || bound != "BONECOUNT" { return nil }
             cursor += 3
         }
         guard cursor < tokens.count, tokens[cursor].text == ";" else { return nil }
@@ -362,7 +364,7 @@ nonisolated enum SceneAuthoredShaderSyntaxAnalyzer {
             storage: storage,
             typeName: typeName,
             name: name,
-            arraySize: arraySize,
+            arraySize: arraySize, isSkinPalette: isSkinPalette,
             range: index..<(cursor + 1),
             line: tokens[index].line
         )

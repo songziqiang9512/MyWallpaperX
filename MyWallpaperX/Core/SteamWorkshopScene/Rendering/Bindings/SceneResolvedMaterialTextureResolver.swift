@@ -287,7 +287,8 @@ nonisolated enum SceneResolvedMaterialTextureResolver {
                 reference: reference,
                 purpose: purpose,
                 slot: binding.slot,
-                acceptsStraightColorStorage: variant.frontendProgram.colorBoundary?
+                acceptsStraightColorStorage: variant.preparedOutputContent?.isColorContent == false
+                    || variant.frontendProgram.colorBoundary?
                     .colorInputSlots.contains(binding.slot) == true
                     || variant.frontendProgram.colorBoundary?
                         .alphaInputSlots.contains(binding.slot) == true

@@ -169,6 +169,21 @@ nonisolated extension SceneScriptDynamicLayerRuntime {
         case let .particle(layerID, .size) where layerID == layer.id && layer.contentKind == "particle":
             .init(target: target, valueType: .scalar,
                   authoredValue: .scalar(layer.particleInstanceOverride?.size?.value?.scalarValue ?? 1))
+        case let .particle(layerID, .speed) where layerID == layer.id && layer.contentKind == "particle":
+            .init(target: target, valueType: .scalar,
+                  authoredValue: .scalar(layer.particleInstanceOverride?.speed?.value?.scalarValue ?? 1))
+        case let .particle(layerID, .lifetime) where layerID == layer.id && layer.contentKind == "particle":
+            .init(target: target, valueType: .scalar,
+                  authoredValue: .scalar(layer.particleInstanceOverride?.lifetime?.value?.scalarValue ?? 1))
+        case let .particle(layerID, .brightness) where layerID == layer.id && layer.contentKind == "particle":
+            .init(target: target, valueType: .scalar,
+                  authoredValue: .scalar(layer.particleInstanceOverride?.brightness?.value?.scalarValue ?? 1))
+        case let .particle(layerID, .normalizedColor) where layerID == layer.id && layer.contentKind == "particle":
+            .init(target: target, valueType: .vector3,
+                  authoredValue: particleVector(layer.particleInstanceOverride?.normalizedColor?.value, fallback: 1))
+        case let .particle(layerID, .controlPoint(index)) where layerID == layer.id && layer.contentKind == "particle":
+            .init(target: target, valueType: .vector3,
+                  authoredValue: particleVector(layer.particleInstanceOverride?.controlPoints[index]?.value, fallback: 0))
         case let .effectVisibility(layerID, effectIndex)
             where layerID == layer.id && layer.effects.indices.contains(effectIndex):
             .init(target: target, valueType: .bool, authoredValue: .bool(layer.effects[effectIndex].visible ?? true))
@@ -236,6 +251,11 @@ nonisolated extension SceneScriptDynamicLayerRuntime {
         }
     }
 
+    private static func particleVector(_ value: SceneParticleNumericValue?, fallback: Double) -> SceneDynamicValue {
+        guard case let .vector(v)? = value, v.count == 3 else { return .vector3(fallback, fallback, fallback) }
+        return .vector3(v[0], v[1], v[2])
+    }
+
     static func vector3(
         _ values: [Float]?,
         fallback: [Double]
@@ -245,5 +265,33 @@ nonisolated extension SceneScriptDynamicLayerRuntime {
             index < resolved.count ? resolved[index] : fallback[index]
         }
         return .vector3(padded[0], padded[1], padded[2])
+    }
+}
+
+
+extension SceneScriptLayerMutation {
+    nonisolated var particleValues: [(SceneDynamicTarget, SceneDynamicValue)] {
+        var values: [(SceneDynamicTarget, SceneDynamicValue)] = []
+        func add(_ field: SceneDynamicParticleField, _ value: SceneDynamicValue) {
+            values.append((.particle(layerID: layerID, field: field), value))
+        }
+        if fields.contains(.particleAlpha) { add(.alpha, .scalar(particle.alpha)) }
+        if fields.contains(.particleRate) { add(.rate, .scalar(particle.rate)) }
+        if fields.contains(.particleCount) { add(.count, .scalar(particle.count)) }
+        if fields.contains(.particleSize) { add(.size, .scalar(particle.size)) }
+        if fields.contains(.particleSpeed) { add(.speed, .scalar(particle.speed)) }
+        if fields.contains(.particleLifetime) { add(.lifetime, .scalar(particle.lifetime)) }
+        if fields.contains(.particleBrightness) { add(.brightness, .scalar(particle.brightness)) }
+        if fields.contains(.particleColorn) {
+            let (x, y, z) = particle.colorn
+            add(.normalizedColor, .vector3(x, y, z))
+        }
+        if !fields.intersection(.particlePoints).isEmpty {
+            for index in 0..<8 where fields.contains(.point(index)) {
+                let point = particle[point: index]
+                add(.controlPoint(index), .vector3(point.x, point.y, point.z))
+            }
+        }
+        return values
     }
 }

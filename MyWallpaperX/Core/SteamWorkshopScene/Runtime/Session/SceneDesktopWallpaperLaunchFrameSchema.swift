@@ -1,4 +1,5 @@
 import Foundation
+import Metal
 
 /// Launch-stable inputs shared by every Scene surface during frame updates.
 ///
@@ -60,7 +61,7 @@ nonisolated final class SceneDesktopWallpaperLaunchFrameSchema: @unchecked Senda
     }
 
     let dynamicLayerRuntime: SceneScriptDynamicLayerRuntime
-    let usesScriptModels: Bool
+    let scriptModelMaterials: [SceneScriptModelPipeline.Material]
     let utilitySourceRoutes: [Int: SceneUtilityLayerSourceRoute.Resolution]
     private(set) var sceneScriptStatefulTargets: Set<SceneDynamicTarget>
     let mediaFrameCoordinator: SceneScriptMediaFrameCoordinator
@@ -156,7 +157,8 @@ nonisolated final class SceneDesktopWallpaperLaunchFrameSchema: @unchecked Senda
         sceneScriptStringProgram: SceneScriptStringProgram,
         sceneScriptOwnerLayerIDs: Set<Int>,
         preparedResourceLayerTemplates: [String: SceneScriptPreparedResourceLayerTemplate],
-        usesScriptModels: Bool = false,
+        scriptModelMaterials: [SceneScriptModelPipeline.Material] = [],
+        effectScalars: [SceneDynamicTargetDefinition] = [],
         utilitySourceRoutes: [Int: SceneUtilityLayerSourceRoute.Resolution] = [:],
         preparedSoundVolumes: [Int: Double] = [:],
         timelineProgram: SceneTimelineProgram
@@ -201,7 +203,7 @@ nonisolated final class SceneDesktopWallpaperLaunchFrameSchema: @unchecked Senda
                 valueType: .scalar, authoredValue: .scalar(volume))
         }
         self.utilitySourceRoutes = utilitySourceRoutes
-        self.usesScriptModels = usesScriptModels
+        self.scriptModelMaterials = scriptModelMaterials
         let dynamicLayerRuntime = SceneScriptDynamicLayerRuntime(
             descriptor: runtimeInput.renderDescriptor,
             authoredMutationLayerIDs: sceneScriptOwnerLayerIDs,
@@ -209,7 +211,7 @@ nonisolated final class SceneDesktopWallpaperLaunchFrameSchema: @unchecked Senda
                 .filter(\.allowsPerspectiveReplay).map(\.triggerLayerID)),
             preparedResourceLayerTemplates: preparedResourceLayerTemplates,
             textTemplates: sceneScriptStringProgram.preparedTextTemplates,
-            preparedSoundDefinitions: runtimeInput.renderDescriptor.layers.compactMap { soundDefinitions[$0.id] },
+            preparedHandleDefinitions: effectScalars + runtimeInput.renderDescriptor.layers.compactMap { soundDefinitions[$0.id] },
             layerOrderProjection: { [domain = propertyVectorScriptProgram.domain] identities in
                 guard let domain else { return identities.isEmpty ? .success(nil) : .failure(.staleOwner) }
                 return domain.projectPendingLayerOrder(accepting: identities)
@@ -227,19 +229,65 @@ nonisolated final class SceneDesktopWallpaperLaunchFrameSchema: @unchecked Senda
 
 nonisolated extension SceneScriptQuickJSDomain {
     func prepareModelMaterials(
-        resourceView: SceneResourceView, checkCancellation: (() throws -> Void)?
-    ) throws -> Bool {
-        let paths = try SceneAssetCatalogLoader().scriptModelMaterialPaths(
-            registeredPaths: preloadRegisteredAssetPaths, resourceView: resourceView,
+        resolver: SceneTexturePathResolver, loader: SceneTextureLoader, device: MTLDevice,
+        checkCancellation: (() throws -> Void)?
+    ) throws -> [SceneScriptModelPipeline.Material] {
+        let registrations = try SceneAssetCatalogLoader().scriptModelMaterials(
+            registeredPaths: registeredModelMaterialPaths, resourceView: resolver.resourceView,
             checkCancellation: checkCancellation)
-        preloadRegisteredAssetPaths.removeAll()
-        var prepared = false
-        for path in paths {
-            guard mwx_scene_quickjs_domain_add_model_material(handle, path) == MWX_SCENE_QUICKJS_OK else {
-                break
-            }
-            prepared = true
+        registeredModelMaterialPaths.removeAll()
+        var materials: [SceneScriptModelPipeline.Material] = []
+        struct Variant: Hashable {
+            let shader: String
+            let combos: [String: Int]
         }
-        return prepared
+        var programs: [Variant: SceneScriptModelPipeline.Program] = [:]
+        var attempted: Set<Variant> = []
+        var registered: Set<String> = []
+        for (path, pass) in registrations where registered.insert(path.lowercased()).inserted {
+            var texture: SceneTextureCandidate?
+            if let name = pass.textures.first {
+                guard let file = resolver.resolveTextureFile(named: name),
+                      case let .loaded(candidate) = try loader.loadCandidate(from: file, purpose: .straightAlbedo,
+                        device: device, checkCancellation: checkCancellation), !candidate.isSpriteSheet else { continue }
+                texture = candidate
+            }
+            guard mwx_scene_quickjs_domain_add_model_material(handle, path) == MWX_SCENE_QUICKJS_OK else { break }
+            let key = Variant(shader: pass.shader ?? "", combos: pass.combos)
+            if !key.shader.isEmpty, attempted.insert(key).inserted {
+                do {
+                    programs[key] = try SceneScriptModelPipeline.Program(shader: key.shader, combos: key.combos,
+                        resources: resolver.resourceView, device: device, checkCancellation: checkCancellation)
+                } catch {
+                    try checkCancellation?()
+#if DEBUG
+                    NSLog("SceneScript mesh shader %@ unavailable: %@", key.shader, String(describing: error))
+#endif
+                }
+            }
+            materials.append(.init(texture: texture, vertexColor: pass.usesVertexColor,
+                                   additive: pass.blending == "additive", program: programs[key]))
+        }
+        return materials
+    }
+}
+
+nonisolated extension SceneRenderDescriptor {
+    var writableEffectScalars: [SceneDynamicTargetDefinition] {
+        var targets: [SceneDynamicTargetDefinition] = []
+        for layer in layers {
+            for (index, effect) in layer.effects.enumerated() {
+                for pass in effect.passes {
+                    for (name, value) in pass.constantShaderValues where value.components?.count == 1
+                        && value.scriptSource == nil && value.timeline == nil && value.userBinding == nil {
+                        guard let scalar = value.components?.first else { continue }
+                        let target = SceneDynamicTarget.effectConstant(layerID: layer.id, effectIndex: index,
+                                                                      passIndex: pass.passIndex, name: name)
+                        targets.append(.init(target: target, valueType: .scalar, authoredValue: .scalar(scalar)))
+                    }
+                }
+            }
+        }
+        return targets
     }
 }

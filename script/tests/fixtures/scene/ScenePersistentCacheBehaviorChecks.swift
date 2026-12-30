@@ -593,7 +593,7 @@ private func runPreparationProbe(rejected: Bool, denied: Bool = false) throws ->
     var output = ProbeOutput(
         tier: rejected ? "preparation-rejected" : "preparation-accepted"
     )
-    try expect(into: &output, SceneShaderVariantEnvironment.frontendSchemaVersion == 53,
+    try expect(into: &output, SceneShaderVariantEnvironment.frontendSchemaVersion == 54,
         "current-frontend-schema")
     if rejected {
         let result = SceneAuthoredShaderPreparation.prepareShaderStages(

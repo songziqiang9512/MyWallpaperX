@@ -101,7 +101,8 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
                 result[slot] = sampler.withSourceProvenPurpose(.straightAlbedo)
             } else if bindsImageLayerColor, sampler.defaultTexture == nil,
                sampler.formatKey == nil, sampler.readinessCombo == nil,
-               permitsSourceChannelProjection(sampler) {
+               sampler.mode == .regular, sampler.sourceProvenPurpose == nil,
+               declaredPurpose(for: sampler) == nil, !usesGraphInputMaterialAlias(sampler) {
                 result[slot] = sampler.withSourceProvenPurpose(slot == 0 ? .straightAlbedo : .preservedChannels)
             }
         }
@@ -166,7 +167,6 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
               sampler.name == "g_Texture0",
               sampler.materialKey == nil,
               sampler.mode == .regular,
-              sampler.defaultTexture == nil,
               template.textureSlots.enumerated().allSatisfy({ index, slot in
                   guard index != 0, let slot else { return true }
                   return slot.candidates.allSatisfy { candidate in
@@ -174,6 +174,13 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
                       return true
                   }
               }) else { return [] }
+        // An unbound, hidden effect input reads the preceding image. Its
+        // asset default is the editor fallback, not a replacement for that image.
+        if let fallback = sampler.defaultTexture {
+            guard case let .asset(path) = fallback, template.effectContext != nil,
+                  sampler.isHidden, sampler.readinessCombo == nil, sampler.formatKey == nil,
+                  SceneStockTextureSemanticRegistry.purpose(for: path) == nil else { return [] }
+        }
         return [0]
     }
 }
@@ -213,11 +220,24 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
                 return explicitPurpose(for: sampler.mode) ?? .premultipliedColor
             case .sceneEnvironment:
                 return sampler.mode == .regular ? .premultipliedColor : nil
-            case .system:
-                break
+            case let .system(name):
+                if sampler.sourceProvenPurpose == .straightAlbedo,
+                   SceneTextureProviderIdentity.mediaThumbnail(forSystemName: name) != nil {
+                    return .premultipliedColor
+                }
             }
         }
         let declared = declaredPurpose(for: sampler)
+        if declared == nil, sampler.sourceProvenPurpose == nil, sampler.mode == .regular,
+           sampler.materialKey != nil, !usesGraphInputMaterialAlias(sampler),
+           case let .asset(defaultPath)? = sampler.defaultTexture,
+           SceneStockTextureSemanticRegistry.purpose(for: defaultPath) == nil {
+            switch reference {
+            case .userProperty: return .preservedChannels
+            case .asset(let path) where path == defaultPath: return .preservedChannels
+            default: break
+            }
+        }
         if let sourceProvenPurpose = sampler.sourceProvenPurpose {
             if let declared,
                !sourceReadPurpose(sourceProvenPurpose, accepts: declared) { return nil }
@@ -260,12 +280,17 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
         // the selected asset's own conflicting registered purpose.
         if sampler.mode == .regular, declared == nil,
            case let .asset(defaultPath)? = sampler.defaultTexture {
-            guard let defaultPurpose = SceneStockTextureSemanticRegistry.purpose(for: defaultPath)
-            else { return candidatePurpose ?? labelAlbedoPurpose(for: sampler) }
-            guard candidatePurpose == nil || candidatePurpose == defaultPurpose else { return nil }
-            return candidatePurpose ?? defaultPurpose
+            if let defaultPurpose = SceneStockTextureSemanticRegistry.purpose(for: defaultPath) {
+                guard candidatePurpose == nil || candidatePurpose == defaultPurpose else { return nil }
+                return candidatePurpose ?? defaultPurpose
+            }
         }
         if let purpose = candidatePurpose ?? labelAlbedoPurpose(for: sampler) { return purpose }
+        // Editor-hidden plain asset samplers still consume the authored channels.
+        if sampler.isHidden, sampler.mode == .regular, sampler.materialKey == nil,
+           sampler.formatKey == nil, sampler.readinessCombo == nil {
+            return sampler.slot == 0 ? .straightAlbedo : .preservedChannels
+        }
         // An ordinary auxiliary asset read as a complete texel needs its
         // authored channels, regardless of where the shader uses the value.
         if sampler.slot > 0, sampler.channelUse == .wholeVector,

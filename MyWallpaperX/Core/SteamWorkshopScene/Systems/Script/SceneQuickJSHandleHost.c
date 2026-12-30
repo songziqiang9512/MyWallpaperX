@@ -149,7 +149,7 @@ static void free_effect_handle(void *opaque) {
     free(opaque);
 }
 
-static bool define_effect_visible(MWXSceneQuickJSOwner *, JSValue, uint32_t, uint32_t);
+static bool define_effect_accessors(MWXSceneQuickJSOwner *, JSValue, uint32_t, uint32_t);
 
 static JSValue get_effect(
     JSContext *context,
@@ -218,7 +218,7 @@ static JSValue get_effect(
         return JS_EXCEPTION;
     }
     if (owner->target_layer_configured &&
-        !define_effect_visible(owner, effect, owner->target_layer_index, (uint32_t)index)) {
+        !define_effect_accessors(owner, effect, owner->target_layer_index, (uint32_t)index)) {
         JS_FreeValue(context, effect); return JS_EXCEPTION;
     }
     const char *effect_name = owner->effect_names[index];
@@ -847,7 +847,7 @@ static MWXSceneQuickJSLayerRecord *effect_layer_record(MWXSceneQuickJSLayerEffec
     return r->configured && !r->destroyed ? r : NULL;
 }
 
-static JSValue layer_effect_visible(JSContext *ctx, JSValueConst this_value,
+static JSValue layer_effect_access(JSContext *ctx, JSValueConst this_value,
     int argc, JSValueConst *argv, int write, void *opaque) {
     (void)this_value;
     MWXSceneQuickJSLayerEffectHandle *h = opaque;
@@ -855,6 +855,8 @@ static JSValue layer_effect_visible(JSContext *ctx, JSValueConst this_value,
     if (r == NULL || h->effect_index >= r->effect_count)
         return JS_ThrowTypeError(ctx, "effect handle is stale");
     MWXSceneQuickJSOwner *owner = h->domain->active_owner;
+    if (write == 2)
+        return mwx_scene_quickjs_stage_effect_property(ctx, owner, h->layer_index, h->effect_index, argc, argv);
     if (write && (owner->value_only || argc != 1 || !JS_IsBool(argv[0])))
         return JS_ThrowTypeError(ctx, "effect visibility expects an effectful Boolean write");
     // Both handles name the same owner state, including staged reads and rollback.
@@ -896,12 +898,15 @@ static JSValue effect_closure(JSContext *ctx, JSCClosure *callback,
     return JS_NewCClosure(ctx, callback, name, free_effect_handle, argc, magic, h);
 }
 
-static bool define_effect_visible(MWXSceneQuickJSOwner *owner, JSValue effect,
+static bool define_effect_accessors(MWXSceneQuickJSOwner *owner, JSValue effect,
     uint32_t layer_index, uint32_t effect_index) {
     JSContext *ctx = owner->domain->context;
     MWXSceneQuickJSLayerEffectHandle id = { owner->domain, owner->identity, layer_index, effect_index };
-    JSValue get = effect_closure(ctx, layer_effect_visible, "get visible", 0, 0, id);
-    JSValue set = effect_closure(ctx, layer_effect_visible, "set visible", 1, 1, id);
+    JSValue set_property = effect_closure(ctx, layer_effect_access, "setMaterialProperty", 2, 2, id);
+    if (JS_IsException(set_property) ||
+        JS_DefinePropertyValueStr(ctx, effect, "setMaterialProperty", set_property, 0) < 0) return false;
+    JSValue get = effect_closure(ctx, layer_effect_access, "get visible", 0, 0, id);
+    JSValue set = effect_closure(ctx, layer_effect_access, "set visible", 1, 1, id);
     JSAtom atom = JS_NewAtom(ctx, "visible");
     if (JS_IsException(get) || JS_IsException(set) || atom == JS_ATOM_NULL) {
         JS_FreeValue(ctx, get); JS_FreeValue(ctx, set); JS_FreeAtom(ctx, atom); return false;
@@ -939,7 +944,7 @@ static JSValue layer_get_effect(JSContext *ctx, JSValueConst this_value,
         return JS_ThrowRangeError(ctx, "getEffect target does not exist");
     JSValue effect = JS_NewObject(ctx);
     if (JS_IsException(effect)) return effect;
-    if (!define_effect_visible(h->domain->active_owner, effect, h->layer_index, (uint32_t)index) ||
+    if (!define_effect_accessors(h->domain->active_owner, effect, h->layer_index, (uint32_t)index) ||
         JS_DefinePropertyValueStr(ctx, effect, "name",
             JS_NewString(ctx, r->effect_names[index] == NULL ? "" : r->effect_names[index]),
             JS_PROP_ENUMERABLE) < 0) {

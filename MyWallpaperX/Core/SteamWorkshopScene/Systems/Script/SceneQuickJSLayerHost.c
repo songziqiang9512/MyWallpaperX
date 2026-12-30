@@ -66,10 +66,7 @@ MWXSceneQuickJSAuthoredLayerMutationRecord *mwx_scene_quickjs_stage_authored_mut
         .perspective = record->perspective,
         .image_alignment = record->image_alignment,
         .alpha = record->alpha,
-        .particle_alpha = record->particle_alpha,
-        .particle_rate = record->particle_rate,
-        .particle_count = record->particle_count,
-        .particle_size = record->particle_size,
+        .particle = record->particle,
         .volume = record->volume,
         .point_size = record->point_size,
     };
@@ -98,14 +95,6 @@ MWXSceneQuickJSAuthoredLayerMutationRecord *mwx_scene_quickjs_stage_authored_mut
             mutation->perspective = baseline->perspective;
         if ((baseline->fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_IMAGE_ALIGNMENT) != 0)
             mutation->image_alignment = baseline->image_alignment;
-        if ((baseline->fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_ALPHA) != 0)
-            mutation->particle_alpha = baseline->particle_alpha;
-        if ((baseline->fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_RATE) != 0)
-            mutation->particle_rate = baseline->particle_rate;
-        if ((baseline->fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_COUNT) != 0)
-            mutation->particle_count = baseline->particle_count;
-        if ((baseline->fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_SIZE) != 0)
-            mutation->particle_size = baseline->particle_size;
         if ((baseline->fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_VOLUME) != 0)
             mutation->volume = baseline->volume;
         if ((baseline->fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_POINT_SIZE) != 0)
@@ -156,16 +145,15 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_layer_mutation_at(
             .fields = staged->destroyed ? 0 : staged->fields,
             .effect_count = staged->destroyed || staged->effect_visible == NULL ? 0 : record->effect_count,
             .effect_visible = staged->destroyed ? NULL : staged->effect_visible,
+            .effect_properties = staged->effect_properties,
+            .effect_property_count = staged->destroyed ? 0 : staged->effect_property_count,
             .layer_id = record->layer_id,
             .order_index = record->order_index,
             .visible = staged->visible, .solid = staged->solid,
             .perspective = staged->perspective,
             .image_alignment = staged->image_alignment,
             .alpha = staged->alpha,
-            .particle_alpha = staged->particle_alpha,
-            .particle_rate = staged->particle_rate,
-            .particle_count = staged->particle_count,
-            .particle_size = staged->particle_size,
+            .particle = staged->particle,
             .volume = staged->volume,
             .point_size = staged->point_size,
             .text = (staged->fields &
@@ -573,10 +561,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_add_authored_layer_mutation_baseli
     const char *font,
     size_t font_length,
     double alpha,
-    double particle_alpha,
-    double particle_rate,
-    double particle_count,
-    double particle_size,
+    MWXSceneQuickJSParticleValues particle,
     double volume,
     double point_size,
     const double color[3],
@@ -598,10 +583,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_add_authored_layer_mutation_baseli
         MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_ALPHA |
         MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_COLOR |
         MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_EFFECT_VISIBILITY |
-        MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_ALPHA |
-        MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_RATE |
-        MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_COUNT |
-        MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_SIZE |
+        MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_INSTANCE |
         MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_VOLUME;
     mwx_scene_quickjs_write_diagnostic(diagnostic, diagnostic_capacity, "");
     if (owner == NULL || owner->domain == NULL || owner->disabled ||
@@ -611,7 +593,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_add_authored_layer_mutation_baseli
              (image_alignment == 0 || image_alignment > MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_TOPLEFT)) ||
         origin == NULL || scale == NULL || angles == NULL || text == NULL ||
         font == NULL || color == NULL || !isfinite(alpha) ||
-        !isfinite(particle_alpha) || !isfinite(particle_rate) || !isfinite(particle_count) || !isfinite(particle_size) || !isfinite(volume) ||
+        !mwx_scene_quickjs_particle_values_finite(particle) || !isfinite(volume) ||
         ((fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_POINT_SIZE) != 0 && !isfinite(point_size)) ||
         text_length > MWX_SCENE_QUICKJS_MAX_LAYER_TEXT ||
         font_length > MWX_SCENE_QUICKJS_MAX_LAYER_FONT ||
@@ -650,10 +632,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_add_authored_layer_mutation_baseli
         ((fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_VOLUME) != 0 &&
          (!owner->domain->layers[layer_index].sound_available ||
           !owner->domain->layers[layer_index].sound_volume_available)) ||
-        ((fields & (MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_ALPHA |
-                    MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_RATE |
-                    MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_COUNT |
-                    MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_SIZE)) != 0 &&
+        ((fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_INSTANCE) != 0 &&
          !owner->domain->layers[layer_index].particle_instance_available) ||
         ((fields & (MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_TEXT |
                     MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_FONT |
@@ -724,10 +703,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_add_authored_layer_mutation_baseli
         .visible = visible != 0, .solid = solid != 0, .perspective = perspective,
         .image_alignment = image_alignment,
         .alpha = alpha,
-        .particle_alpha = particle_alpha,
-        .particle_rate = particle_rate,
-        .particle_count = particle_count,
-        .particle_size = particle_size,
+        .particle = particle,
         .volume = volume,
         .point_size = point_size,
         .effect_visible = effect_copy,
@@ -739,4 +715,38 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_add_authored_layer_mutation_baseli
     memcpy(baseline->angles, angles, sizeof(baseline->angles));
     memcpy(baseline->color, color, sizeof(baseline->color));
     return MWX_SCENE_QUICKJS_OK;
+}
+
+JSValue mwx_scene_quickjs_stage_effect_property(JSContext *ctx, MWXSceneQuickJSOwner *owner,
+    uint32_t layer, uint32_t effect, int argc, JSValueConst *argv) {
+    double value;
+    if (owner->value_only || argc != 2 || !JS_IsString(argv[0]) || !JS_IsNumber(argv[1]) ||
+        JS_ToFloat64(ctx, &value, argv[1]) < 0 || !isfinite(value))
+        return JS_ThrowTypeError(ctx, "setMaterialProperty expects a name and finite number");
+    size_t length;
+    const char *name = JS_ToCStringLen(ctx, &length, argv[0]);
+    if (name == NULL) return JS_EXCEPTION;
+    MWXSceneQuickJSEffectProperty property = { .effect_index = effect, .value = value };
+    if (!length || length >= sizeof(property.name) || memchr(name, 0, length)) {
+        JS_FreeCString(ctx, name);
+        return JS_ThrowTypeError(ctx, "invalid material property name");
+    }
+    memcpy(property.name, name, length);
+    JS_FreeCString(ctx, name);
+    MWXSceneQuickJSAuthoredLayerMutationRecord *m = mwx_scene_quickjs_stage_authored_mutation(owner, layer);
+    if (m == NULL) return JS_ThrowInternalError(ctx, "effect mutation budget exceeded");
+    if (m->effect_property_count == m->effect_property_capacity) {
+        uint32_t capacity = m->effect_property_capacity ? m->effect_property_capacity * 2 : 8;
+        if (capacity > 1024) {
+            owner->layer_mutation_overflow = true;
+            return JS_ThrowInternalError(ctx, "material property budget exceeded");
+        }
+        void *buffer = realloc(m->effect_properties, capacity * sizeof(property));
+        if (!buffer) return JS_ThrowOutOfMemory(ctx);
+        m->effect_properties = buffer;
+        m->effect_property_capacity = capacity;
+    }
+    m->effect_properties[m->effect_property_count++] = property;
+    m->fields |= MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_EFFECT_PROPERTY;
+    return JS_UNDEFINED;
 }

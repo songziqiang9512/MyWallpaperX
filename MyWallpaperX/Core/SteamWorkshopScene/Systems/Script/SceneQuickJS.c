@@ -1249,6 +1249,7 @@ void mwx_scene_quickjs_domain_destroy(MWXSceneQuickJSDomain *domain) {
     mwx_scene_quickjs_destroy_text_templates(domain);
     mwx_scene_quickjs_domain_abort_layer_snapshot(domain);
     mwx_scene_quickjs_domain_finalize_layer_snapshot(domain);
+    mwx_scene_quickjs_free_rigs(domain);
     free(domain->named_animations);
     mwx_scene_quickjs_destroy_puppet_animation_catalog(domain);
     for (uint32_t index = 0; index < domain->dynamic_image_resource_count; ++index) {
@@ -1819,6 +1820,7 @@ void mwx_scene_quickjs_owner_destroy(MWXSceneQuickJSOwner *owner) {
     mwx_scene_quickjs_release_text_source(owner);
     mwx_scene_quickjs_discard_jobs(owner);
     mwx_scene_quickjs_owner_discard_layer_mutations(owner);
+    free(owner->puppet_bone_mutations);
     free(owner->puppet_bone_render_local);
     js_free(owner->domain->context, owner->camera_commands);
     mwx_scene_quickjs_owner_clear_authored_layer_mutation_baselines(owner);

@@ -24,7 +24,7 @@ static void publish(MWXSceneQuickJSDomain *domain, uint64_t generation,
             one, zero, i == destroyed, 1, 1, 0, .6, "", 0, "", 0, 32, one,
             diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "runtime fields");
         check(mwx_scene_quickjs_domain_update_layer_particle_instance(domain, i,
-            i != unavailable, alpha, rate, count, size, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK,
+            i != unavailable, (MWXSceneQuickJSParticleValues){alpha, rate, count, size, 1, 1, 1, {1,1,1}}, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK,
             "instance projection");
         // The second layer deliberately lacks playback admission but has an instance.
         MWXSceneQuickJSParticlePlaybackState playback = {.available = i == 0};
@@ -83,6 +83,8 @@ static void test_access(MWXSceneQuickJSDomain *domain) {
         "const peer=thisScene.getLayer('particle1').instance;"
         "peer.alpha=.4;peer.rate=2;peer.count=.5;peer['size']=.5;"
         "if(thisScene.getLayer(1).instance.alpha!==.4||peer.rate!==2||peer.count!==.5||peer.size!==.5)throw Error('second');"
+        "instance.controlpoint2=new Vec3(-1,4,0);instance.speed=1+2;instance.lifetime=.25;instance.brightness=2;instance.colorn=new Vec3(.1,.2,.3);"
+        "if(thisLayer.instance.speed!==3||instance.colorn.y!==.2||instance.controlpoint2.x!==-1)throw Error('instance read');"
         "if(instance.rate!==.5||instance.count!==2||instance.size!==2)throw Error('independent fields');"
         "return thisLayer.instance.alpha;}" );
     if (owner == NULL) return;
@@ -93,12 +95,13 @@ static void test_access(MWXSceneQuickJSDomain *domain) {
     MWXSceneQuickJSLayerMutation mutation;
     check(mwx_scene_quickjs_owner_layer_mutation_at(owner, 0, &mutation,
         diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK &&
-        mutation.fields == (MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_ALPHA |
-            MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_RATE |
-            MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_COUNT |
-            MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_SIZE) &&
-        mutation.particle_alpha == .75 && mutation.particle_rate == .5 && mutation.particle_count == 2 &&
-        mutation.particle_size == 2 && mutation.alpha == .6, "independent instance scalar ABI");
+        mutation.fields == ((MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_INSTANCE &
+            ~MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_POINTS) | (1u << 26)) &&
+        mutation.particle.points[2][1] == 4 &&
+        mutation.particle.speed == 3 && mutation.particle.lifetime == .25 &&
+        mutation.particle.brightness == 2 && mutation.particle.colorn[2] == .3 &&
+        mutation.particle.alpha == .75 && mutation.particle.rate == .5 && mutation.particle.count == 2 &&
+        mutation.particle.size == 2 && mutation.alpha == .6, "independent instance scalar ABI");
     mwx_scene_quickjs_owner_discard_layer_mutations(owner);
     mwx_scene_quickjs_owner_destroy(owner);
 }
@@ -125,7 +128,7 @@ static void test_invalid(MWXSceneQuickJSDomain *domain) {
     for (size_t field = 0; field < 4; ++field) {
         double values[4] = {1, 1, 1, 1}; values[field] = NAN;
         check(mwx_scene_quickjs_domain_update_layer_particle_instance(domain, 0, 1,
-            values[0], values[1], values[2], values[3], diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_INVALID_ARGUMENT,
+            (MWXSceneQuickJSParticleValues){values[0], values[1], values[2], values[3], 1, 1, 1, {1,1,1}}, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_INVALID_ARGUMENT,
             "publication rejects nonfinite instance input");
     }
     mwx_scene_quickjs_domain_abort_layer_snapshot(domain);
@@ -170,12 +173,12 @@ static void test_rollback(MWXSceneQuickJSDomain *domain) {
         double values[4] = {1, 1, 1, 1}; values[field] = NAN;
         check(mwx_scene_quickjs_owner_add_authored_layer_mutation_baseline(owner, 7, 42,
             fields, zero, one, zero, 1, 1, 0, 0, "", 0, "", 0, .6,
-            values[0], values[1], values[2], values[3], 0, 32, one, 0, NULL, diagnostic, sizeof(diagnostic))
+            (MWXSceneQuickJSParticleValues){values[0], values[1], values[2], values[3], 1, 1, 1, {1,1,1}}, 0, 32, one, 0, NULL, diagnostic, sizeof(diagnostic))
             == MWX_SCENE_QUICKJS_INVALID_ARGUMENT, "baseline rejects nonfinite instance input");
     }
     check(mwx_scene_quickjs_owner_add_authored_layer_mutation_baseline(owner, 7, 42,
         fields, zero, one, zero, 1, 1, 0, 0,
-        "", 0, "", 0, .6, .33, .5, 2, .25, 0, 32, one, 0, NULL, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK,
+        "", 0, "", 0, .6, (MWXSceneQuickJSParticleValues){.33, .5, 2, .25, 1, 1, 1, {1,1,1}}, 0, 32, one, 0, NULL, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK,
         "cursor baseline accepted");
     check(update(owner, 7, 1, &output) == MWX_SCENE_QUICKJS_OK && output == .33, "baseline projection");
     check(update(owner, 7, 10, &output) == MWX_SCENE_QUICKJS_OK && output == .5, "baseline rate projection");
@@ -244,8 +247,8 @@ static void test_budget(MWXSceneQuickJSDomain *domain) {
             check(mwx_scene_quickjs_owner_layer_mutation_at(owner, index, &mutation,
                 diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK &&
                 mutation.layer_id == 42 + index && mutation.fields == fields &&
-                mutation.particle_alpha == (index == 0 ? .5 : .25) &&
-                mutation.particle_rate == .5 && mutation.particle_count == (index == 0 ? 4 : 2) &&
+                mutation.particle.alpha == (index == 0 ? .5 : .25) &&
+                mutation.particle.rate == .5 && mutation.particle.count == (index == 0 ? 4 : 2) &&
                 mutation.alpha == (index == 0 ? .75 : .6), "every valid target exports its final values");
         }
         mwx_scene_quickjs_owner_discard_layer_mutations(owner);

@@ -34,6 +34,8 @@ nonisolated extension SceneScriptValueOwner {
                 clearAuthoredLayerReadBaselines()
                 return .invalidArgument("invalid authored layer read baseline")
             }
+            let readFields = baseline.fields.subtracting(.effectProperty)
+            if readFields.isEmpty { continue }
             var origin = [
                 baseline.origin.x, baseline.origin.y, baseline.origin.z,
             ]
@@ -59,7 +61,7 @@ nonisolated extension SceneScriptValueOwner {
                                     handle,
                                     generation,
                                     Int64(baseline.layerID),
-                                    baseline.fields.rawValue,
+                                    readFields.rawValue,
                                     originPointer.baseAddress,
                                     scalePointer.baseAddress,
                                     anglesPointer.baseAddress,
@@ -72,10 +74,7 @@ nonisolated extension SceneScriptValueOwner {
                                     fontPointer,
                                     baseline.font.utf8.count,
                                     baseline.alpha,
-                                    baseline.particleAlpha,
-                                    baseline.particleRate,
-                                    baseline.particleCount,
-                                    baseline.particleSize,
+                                    baseline.particle,
                                     baseline.volume,
                                     baseline.pointSize,
                                     [baseline.color.x, baseline.color.y, baseline.color.z],

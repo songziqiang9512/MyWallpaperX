@@ -317,6 +317,7 @@ nonisolated struct SceneResolvedMaterialTemplate {
     /// layer, a named target, or a non-contiguous effect output.
     let effectContext: EffectContext?
     let bindsImageLayerColor: Bool
+    let usesPuppetAtlas: Bool
     let sourceLighting: SourceLighting?
     /// Host-selected author-language compatibility for this one immutable
     /// Program candidate. Resource reachability and final compilation must
@@ -336,7 +337,7 @@ nonisolated struct SceneResolvedMaterialTemplate {
         return Self(textureSlots: textureSlots, combos: unreflected.sorted { $0.name < $1.name },
             inheritedInactiveCombos: inheritedInactiveCombos,
             uniformDeclarations: uniformDeclarations, renderState: renderState, graphRole: graphRole,
-            effectContext: effectContext, bindsImageLayerColor: bindsImageLayerColor, sourceLighting: sourceLighting,
+            effectContext: effectContext, bindsImageLayerColor: bindsImageLayerColor, usesPuppetAtlas: usesPuppetAtlas, sourceLighting: sourceLighting,
             compatibilityTarget: compatibilityTarget, shaderContract: shaderContract, diagnosticProvenance: diagnosticProvenance)
     }
 
@@ -348,7 +349,7 @@ nonisolated struct SceneResolvedMaterialTemplate {
         renderState: SceneMaterialRenderState,
         graphRole: GraphRole,
         effectContext: EffectContext? = nil,
-        bindsImageLayerColor: Bool = false,
+        bindsImageLayerColor: Bool = false, usesPuppetAtlas: Bool = false,
         sourceLighting: SourceLighting? = nil,
         compatibilityTarget: SceneShaderCompatibilityTarget = .unprofiledMetal,
         shaderContract: SceneShaderContract,
@@ -375,7 +376,7 @@ nonisolated struct SceneResolvedMaterialTemplate {
             renderState: renderState,
             graphRole: graphRole,
             effectContext: effectContext,
-            bindsImageLayerColor: bindsImageLayerColor,
+            bindsImageLayerColor: bindsImageLayerColor, usesPuppetAtlas: usesPuppetAtlas,
             sourceLighting: sourceLighting,
             compatibilityTarget: compatibilityTarget,
             shaderContract: shaderContract,
@@ -389,7 +390,7 @@ nonisolated struct SceneResolvedMaterialTemplate {
         uniformDeclarations: [UniformDeclaration], renderState: SceneMaterialRenderState,
         graphRole: GraphRole,
         effectContext: EffectContext?,
-        bindsImageLayerColor: Bool,
+        bindsImageLayerColor: Bool, usesPuppetAtlas: Bool,
         sourceLighting: SourceLighting?,
         compatibilityTarget: SceneShaderCompatibilityTarget,
         shaderContract: SceneShaderContract,
@@ -403,6 +404,7 @@ nonisolated struct SceneResolvedMaterialTemplate {
         self.graphRole = graphRole
         self.effectContext = effectContext
         self.bindsImageLayerColor = bindsImageLayerColor
+        self.usesPuppetAtlas = usesPuppetAtlas
         self.sourceLighting = sourceLighting
         self.compatibilityTarget = compatibilityTarget
         self.shaderContract = shaderContract

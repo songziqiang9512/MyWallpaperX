@@ -91,7 +91,8 @@ nonisolated enum SceneResolvedMaterialTemplateCompiler {
         renderState: SceneMaterialRenderState,
         authoredOnlyUniforms: Set<String> = [],
         directUserValueTypes: [String: SceneDynamicValueType] = [:],
-        bindsImageLayerColor: Bool = false,
+        bindsImageLayerColor: Bool = false, usesPuppetAtlas: Bool = false,
+        puppetBoneCount: Int? = nil,
         orthographicLightCounts: (point: Int, spot: Int)? = nil,
         inheritedInactiveCombos: Set<String> = [],
         provenSceneScriptValueTargets: Set<SceneDynamicTarget> = [],
@@ -116,6 +117,10 @@ nonisolated enum SceneResolvedMaterialTemplateCompiler {
                 directUserValueTypes: directUserValueTypes
             )
             var combos = material.combos
+            if let puppetBoneCount {
+                combos["SKINNING"] = 1
+                combos["BONECOUNT"] = puppetBoneCount
+            }
             var sourceLighting: Template.SourceLighting?
             if let counts = orthographicLightCounts {
                 let lightingActive = shaderContract.stages.lazy.flatMap(\.annotations).contains { annotation in
@@ -147,7 +152,7 @@ nonisolated enum SceneResolvedMaterialTemplateCompiler {
                     nodeTarget: .layerSource, bindings: []
                 ),
                 effectContext: nil,
-                bindsImageLayerColor: bindsImageLayerColor,
+                bindsImageLayerColor: bindsImageLayerColor, usesPuppetAtlas: usesPuppetAtlas,
                 sourceLighting: sourceLighting,
                 inheritedInactiveCombos: inheritedInactiveCombos,
                 compatibilityTarget: compatibilityTarget
@@ -167,7 +172,7 @@ nonisolated enum SceneResolvedMaterialTemplateCompiler {
         renderState: SceneMaterialRenderState,
         graphRole: Template.GraphRole,
         effectContext: Template.EffectContext?,
-        bindsImageLayerColor: Bool = false,
+        bindsImageLayerColor: Bool = false, usesPuppetAtlas: Bool = false,
         sourceLighting: Template.SourceLighting? = nil,
         inheritedInactiveCombos: Set<String>,
         compatibilityTarget: SceneShaderCompatibilityTarget
@@ -183,7 +188,7 @@ nonisolated enum SceneResolvedMaterialTemplateCompiler {
             renderState: renderState,
             graphRole: graphRole,
             effectContext: effectContext,
-            bindsImageLayerColor: bindsImageLayerColor,
+            bindsImageLayerColor: bindsImageLayerColor, usesPuppetAtlas: usesPuppetAtlas,
             sourceLighting: sourceLighting,
             compatibilityTarget: compatibilityTarget,
             shaderContract: shaderContract,

@@ -162,6 +162,22 @@ extension Harness {
             right64: Array(repeating: 0, count: 64),
             generation: 1
         )
+        let sharedMeter = SceneScriptVectorProgram.compile(
+            domain: domain, descriptor: descriptor, scriptBindings: [
+                binding(key: "scale", source: """
+                    const bins = engine.registerAudioBuffers(16);
+                    export function init(value) { shared.meter = () => bins.average[0]; return value; }
+                    """, value: "1.5 1.5 1.5", properties: [:]),
+                binding(key: "origin", source: """
+                    export function update(value) { return shared.meter ? new Vec3(shared.meter(), 0, 0) : value; }
+                    """, value: "20 2250 0", properties: [:])
+            ], userPropertyDefinitions: [], generation: 241)
+        let meterInputs: [SceneDynamicTarget: SceneDynamicValue] = [
+            propertyEventTarget: .vector3(20, 2250, 0), .layer(layerID: 10, field: .scale): .vector3(1.5, 1.5, 1.5)]
+        _ = sharedMeter.evaluate(inputs: meterInputs, effectivePropertyValues: [:], frame: frame)
+        let liveMeter = sharedMeter.evaluate(inputs: meterInputs, effectivePropertyValues: [:],
+            frame: frame, audioSpectrum: audioSnapshot)
+        fixture.retained.append(sharedMeter)
         let passAudioTarget = SceneDynamicTarget.effectConstant(
             layerID: 10, effectIndex: 0, passIndex: 0, name: "audioScalar"
         )
@@ -515,6 +531,7 @@ extension Harness {
                 .layer(layerID: 10, field: .scale)
             ]) },
             "audioScaleFailures": { audioScaleResult.failures.count },
+            "sharedMeter": { vector(publishedVectorValues(liveMeter)[propertyEventTarget]) },
             "propertyEventFirst": { vector(
                 publishedVectorValues(propertyEventFirst)[propertyEventTarget]
             ) },

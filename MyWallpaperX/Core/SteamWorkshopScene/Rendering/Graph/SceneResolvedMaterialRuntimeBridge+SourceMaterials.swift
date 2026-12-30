@@ -64,6 +64,8 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
         var sharedModelPath: String? = nil
         var scriptModelPath: String? = nil
         var bindsImageLayerColor = false
+        var buildsPuppetLayer = false
+        var readsBones = false
         var directLightSlots: (point: Int, spot: Int) = (0, 0)
     }
 
@@ -78,6 +80,7 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
     nonisolated struct SourceMaterialConsumer {
         let layerID: Int
         let prototypeLayerID: Int
+        var renderSize: [Float]? = nil
     }
 
     func sourceMaterialConsumer(layerID: Int, modelPath: String?) -> SourceMaterialConsumer? {
@@ -118,6 +121,7 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
             return prepareOptionalEnvironment?() == false ? nil : imageTextures
         }
         var sources: [Int: SceneLayerSourcePublication] = [:]
+        var rasterizedMeshes: [Int] = []
         nonisolated struct SourceDraw {
             let layerID: Int
             let layerIDs: [Int]
@@ -125,6 +129,7 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
             let sourceCandidate: SceneTextureCandidate
             let selected: SceneFrameTextureIdentity?
             let sourceUV: SceneTextureUVTransform
+            let usesLayerGrid: Bool
             let target: SceneOffscreenTexturePool.PinnedTexture
             let earlyCharge: Int
         }
@@ -161,7 +166,15 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
             guard let sourceCandidate,
                   let sourceUV = sourceCandidate.axisAlignedSourceUVTransform(),
                   !sourceCandidate.isSpriteSheet else { return nil }
-            let width = sourceCandidate.texture.width, height = sourceCandidate.texture.height
+            // A full image quad owns its coordinates. Slot zero can be an arbitrary
+            // input (e.g. one tile), while atlas and shared draws retain their own grid.
+            let imageQuad = sourceUV == .identity && material.sharedModelPath == nil
+                && imageTextures.geometryProducts[layerID] == nil
+            let extent = imageQuad || material.outputDomain == .baseImage || material.buildsPuppetLayer
+                ? SceneLayerEffectSourceExtent.resolve(publishedRenderSizeWH: nil,
+                    authoredRenderSizeWH: consumers.first?.renderSize, candidateMappedSize: nil) : nil
+            let width = extent.flatMap { Int(exactly: $0.pixelSize.width.rounded(.up)) } ?? sourceCandidate.texture.width
+            let height = extent.flatMap { Int(exactly: $0.pixelSize.height.rounded(.up)) } ?? sourceCandidate.texture.height
             let charge: Int
             if let earlyAllowance {
                 guard let bytes = pool.colorTargetCharges(width: width, height: height) else { return nil }
@@ -173,7 +186,8 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
             guard let target = pool.reserveSourceMaterial(layerID: layerID,
                 width: width, height: height, commandBuffer: commandBuffer) else { return nil }
             return .init(layerID: layerID, layerIDs: layerIDs, material: material,
-                         sourceCandidate: sourceCandidate, selected: selected, sourceUV: sourceUV, target: target, earlyCharge: charge)
+                         sourceCandidate: sourceCandidate, selected: selected, sourceUV: sourceUV,
+                         usesLayerGrid: extent != nil, target: target, earlyCharge: charge)
         }
         func encodeSource(_ draw: SourceDraw, frame: SceneResolvedMaterialFrameSnapshot) {
             let layerID = draw.layerID
@@ -208,7 +222,8 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
             // A write can remain in a command buffer even if a later atom
             // validation fails; only submission completion/cancellation releases it.
             mainPass.retainCompositionPin(target.pin)
-            guard encoder.encode(pass, commandBuffer: commandBuffer) else { return }
+            let mesh = pass.usesPuppetAtlas ? imageTextures.geometryProducts[layerID]?.encodeAtlasMesh : nil
+            guard encoder.encode(pass, commandBuffer: commandBuffer, atlasMesh: mesh) else { return }
             for consumerID in draw.layerIDs {
                 let candidate = SceneTextureCandidate(texture: target.texture,
                     identity: .provider(.materialSource(layerID: consumerID,
@@ -216,8 +231,8 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
                     generation: .provider(contentGeneration: registry.frameEpoch),
                     purpose: pass.storedContent == .color(.resolved(.straightAlpha))
                         ? .straightAlbedo : .premultipliedColor, content: pass.storedContent,
-                    physicalSize: size, mappedSize: sourceCandidate.mappedSize,
-                    uvTransform: sourceCandidate.uvTransform,
+                    physicalSize: size, mappedSize: draw.usesLayerGrid ? size : sourceCandidate.mappedSize,
+                    uvTransform: draw.usesLayerGrid ? .identity : sourceCandidate.uvTransform,
                     sampling: sourceCandidate.sampling)
                 let publication = SceneTextureProviderPublication(requestIdentity: .layerSource(consumerID),
                     candidate: candidate, contentGeneration: registry.frameEpoch)
@@ -226,6 +241,7 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
                     effectRenderSizeWH: imageTextures.layerSourceEffectRenderSize(for: consumerID),
                     textPlacement: imageTextures.layerSourceTextPlacement(for: consumerID)) else { continue }
                 sources[consumerID] = source
+                if material.buildsPuppetLayer { rasterizedMeshes.append(consumerID) }
             }
             if frame.frameIndex <= 2 {
 #if DEBUG
@@ -295,6 +311,6 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
         submissions.lock.unlock()
         guard canPublish else { return imageTextures }
         for (layerID, source) in sources { registry.set(source.publication, for: .layerSource(layerID)) }
-        return imageTextures.replacingLayerSources(sources)
+        return imageTextures.replacingLayerSources(sources, rasterizedMeshes: rasterizedMeshes)
     }
 }

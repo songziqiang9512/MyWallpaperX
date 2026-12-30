@@ -158,7 +158,7 @@ nonisolated enum SceneResolvedMaterialGenericShaderArtifactCache {
         outputSemantics: SceneGenericShaderOutputSemantics = .color,
         runtimeLoopBounds: SceneAuthoredShaderRuntimeLoopBounds = .none,
         colorBoundary: SceneShaderColorBoundary? = nil,
-        usesSourceRasterProjection: Bool = false
+        usesSourceRasterProjection: Bool = false, usesPuppetAtlas: Bool = false
     ) -> Resolution {
         let resolutionInput = SceneResolvedMaterialGenericShaderResolutionCache.Input(
             vertexSource: vertexSource,
@@ -200,7 +200,7 @@ nonisolated enum SceneResolvedMaterialGenericShaderArtifactCache {
             outputSemantics: outputSemantics,
             runtimeLoopBounds: runtimeLoopBounds,
             colorBoundary: colorBoundary,
-            usesSourceRasterProjection: usesSourceRasterProjection
+            usesSourceRasterProjection: usesSourceRasterProjection, usesPuppetAtlas: usesPuppetAtlas
         )
         let outcome = resolutionCache.perform(key: resolutionInput) {
         let resolvedAnalysisOutcome = resolvedAnalysis(for: resolutionInput)
@@ -221,7 +221,7 @@ nonisolated enum SceneResolvedMaterialGenericShaderArtifactCache {
             defaultBoundaryColorSlots: defaultBoundaryColorSlots,
             colorBoundary: colorBoundary,
             boundTextureSlots: activeTextureSlots,
-            usesSourceRasterProjection: usesSourceRasterProjection
+            usesSourceRasterProjection: usesSourceRasterProjection, usesPuppetAtlas: usesPuppetAtlas
         )
         let environment = ProcessInfo.processInfo.environment
         guard let routeState = routeState(
@@ -279,7 +279,7 @@ routeTelemetry.record(
             defaultBoundaryColorSlots: defaultBoundaryColorSlots,
             colorBoundary: colorBoundary,
             boundTextureSlots: activeTextureSlots,
-            usesSourceRasterProjection: usesSourceRasterProjection
+            usesSourceRasterProjection: usesSourceRasterProjection, usesPuppetAtlas: usesPuppetAtlas
         )
         guard routeState == .preferGeneric || routeState == .genericOnly else {
 #if DEBUG
@@ -338,7 +338,7 @@ routeTelemetry.record(
                     colorBoundary: colorBoundary,
                     boundTextureSlots: activeTextureSlots,
                     normalizedSources: resolvedAnalysisOutcome.normalizedSources,
-                    usesSourceRasterProjection: usesSourceRasterProjection
+                    usesSourceRasterProjection: usesSourceRasterProjection, usesPuppetAtlas: usesPuppetAtlas
                 )
             }
         )

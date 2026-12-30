@@ -575,8 +575,10 @@ private func companionRejections(
     }
     let typedWrong = changedField(type: wrongType)
     let arrayWrong = changedField(type: field.type, arrayCount: 2)
-    let slotEight = changedField(type: field.type,
-        authoredName: field.authoredName.replacingOccurrences(of: "g_Texture1", with: "g_Texture8"))
+    func slotField(_ index: Int) -> Field {
+        changedField(type: field.type,
+            authoredName: field.authoredName.replacingOccurrences(of: "g_Texture1", with: "g_Texture\(index)"))
+    }
     var checks = [
         "schemaMissingActiveSampler": SceneResolvedMaterialHostUniformSchema.resolve(
             field, activeTextureSlots: []) == nil,
@@ -584,8 +586,9 @@ private func companionRejections(
             typedWrong, activeTextureSlots: [fixture.slot]) == nil,
         "schemaArray": SceneResolvedMaterialHostUniformSchema.resolve(
             arrayWrong, activeTextureSlots: [fixture.slot]) == nil,
-        "schemaSlotEight": SceneResolvedMaterialHostUniformSchema.resolve(
-            slotEight, activeTextureSlots: [8]) == nil,
+        "schemaSlotLimit": SceneResolvedMaterialHostUniformSchema.resolve(
+            slotField(9), activeTextureSlots: [9]) != nil && SceneResolvedMaterialHostUniformSchema.resolve(
+            slotField(10), activeTextureSlots: [10]) == nil,
     ]
     guard let host = SceneResolvedMaterialHostUniformSchema.resolve(
             field, activeTextureSlots: [fixture.slot]),
@@ -803,7 +806,7 @@ def assert_companion_rejections(test: unittest.TestCase, result: dict) -> None:
     validation = result["companions"]["validation"]
     test.assertEqual(set(validation), {"companion-rotation-xyz", "companion-translation"})
     expected = {
-        "schemaMissingActiveSampler", "schemaWrongType", "schemaArray", "schemaSlotEight",
+        "schemaMissingActiveSampler", "schemaWrongType", "schemaArray", "schemaSlotLimit",
         "encoderWrongType", "encoderMissingBinding", "programMissingBinding", "programTruncatedBytes",
     }
     for name, probe in validation.items():

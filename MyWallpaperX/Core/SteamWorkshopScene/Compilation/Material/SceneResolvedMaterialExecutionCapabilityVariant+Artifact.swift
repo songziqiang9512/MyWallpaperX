@@ -164,7 +164,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
             outputSemantics: outputSemantics,
             runtimeLoopBounds: runtimeLoopBounds,
             colorBoundary: colorBoundary,
-            usesSourceRasterProjection: usesSourceRasterProjection
+            usesSourceRasterProjection: usesSourceRasterProjection, usesPuppetAtlas: template.usesPuppetAtlas
         )
         return (
             alphaAttenuationFact,

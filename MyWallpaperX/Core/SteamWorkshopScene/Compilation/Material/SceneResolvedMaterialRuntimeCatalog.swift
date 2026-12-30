@@ -192,6 +192,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
     init(
         descriptor: SceneRenderDescriptor,
         admissionCandidates: [AdmissionCandidate],
+        puppetBoneCounts: [Int: Int] = [:],
         shaderContracts: [SceneShaderContract],
         userPropertyProducers: Set<SceneDynamicUserPropertyProducer>,
         provenSceneScriptValueTargets: Set<SceneDynamicTarget> = [],
@@ -378,7 +379,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
         var sourceAssetDemands: Set<SceneAssetTextureIdentity> = []
         var captures: [SceneVFSAssetPath: SceneTexturePathResolver.CapturedFormat] = [:]
         sourceMaterialEntries = try Self.compileSourceMaterials(
-            descriptor: descriptor, contractsByPath: contractsByPath,
+            descriptor: descriptor, puppetBoneCounts: puppetBoneCounts, contractsByPath: contractsByPath,
             captureSourceFormat: captureSourceFormat,
             formatCaptures: &captures,
             instances: materialInstancesByLayerID,
@@ -414,7 +415,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
     }
 
     private static func compileSourceMaterials(
-        descriptor: SceneRenderDescriptor,
+        descriptor: SceneRenderDescriptor, puppetBoneCounts: [Int: Int],
         contractsByPath: [String: [SceneShaderContract]],
         captureSourceFormat: ((SceneVFSAssetPath) -> SceneTexturePathResolver.CapturedFormat?)?,
         formatCaptures: inout [SceneVFSAssetPath: SceneTexturePathResolver.CapturedFormat],
@@ -443,10 +444,8 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
         for layer in descriptor.layers where layer.contentKind == "image"
             || layer.utilityLayer?.framebufferSource != nil {
             try cancellationCheck?()
-            // A puppet or static-model layer is consumed by its model/material
-            // owner. Preparing it here only produced a shape failure for a
-            // layer this catalog never serves, so skip it before any lookup.
-            guard layer.puppetMeshPath == nil, layer.staticModelPath == nil,
+            // Puppet image materials shade the atlas before the existing skinning draw.
+            guard layer.staticModelPath == nil,
                   layer.imageMaterialRenderState?.supportsImageNormalDepth != true else { continue }
             let capturesMainTarget = layer.utilityLayer?.framebufferSource != nil
             guard let modelPath = layer.imagePath,
@@ -502,10 +501,9 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
             }
             let bindsImageLayerColor = proof == nil && !capturesMainTarget
                 && (layer.colorBlendMode ?? 0) == 0
-                && material.renderState.blending?.trimmingCharacters(in: .whitespacesAndNewlines)
-                    .lowercased() == "translucent"
+                && material.renderState.blending != nil
             guard let state = sourceEvaluationState(material.renderState,
-                    allowsTranslucentOverwrite: proof != nil || bindsImageLayerColor,
+                    allowsSourceOverwrite: proof != nil || bindsImageLayerColor,
                     capturesMainTarget: capturesMainTarget) else {
                 result[layer.id] = reject("render-state-unsupported"); continue
             }
@@ -518,7 +516,8 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                 passIndex: pass.passIndex, shaderContract: contract, renderState: state,
                 authoredOnlyUniforms: proof?.authoredOnlyUniforms ?? [],
                 directUserValueTypes: directUserTypes,
-                bindsImageLayerColor: bindsImageLayerColor,
+                bindsImageLayerColor: bindsImageLayerColor, usesPuppetAtlas: layer.puppetMeshPath != nil,
+                puppetBoneCount: puppetBoneCounts[layer.id],
                 orthographicLightCounts: capturesMainTarget ? nil : orthographicLightCounts,
                 provenSceneScriptValueTargets: sceneScriptTargets
             ) {
@@ -537,6 +536,9 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                         if case .asset = candidate.reference { return true }
                         if case let .userProperty(property) = candidate.reference {
                             return descriptor.texturePropertyKeys.contains(property.key)
+                        }
+                        if case let .provider(.system(name)) = candidate.reference {
+                            return SceneTextureProviderIdentity.mediaThumbnail(forSystemName: name) != nil
                         }
                         return slot.index != 0 && candidate.reference == .provider(.sceneEnvironment)
                     }
@@ -654,7 +656,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
     /// that omitted authored blending/culling has a proven backend default.
     private static func sourceEvaluationState(
         _ raw: SceneResolvedMaterialNode.RenderState,
-        allowsTranslucentOverwrite: Bool,
+        allowsSourceOverwrite: Bool,
         capturesMainTarget: Bool = false
     ) -> SceneMaterialRenderState? {
         func allows(_ value: String?, _ expected: String) -> Bool {
@@ -675,7 +677,8 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                 blending: .normal, depthTest: .disabled, depthWrite: .disabled,
                 cullMode: .noCull, alphaWriting: .enabled)
         }
-        let provenRawOverwrite = allowsTranslucentOverwrite && allows(raw.blending, "translucent")
+        let provenRawOverwrite = allowsSourceOverwrite
+            && (allows(raw.blending, "translucent") || allows(raw.blending, "additive") || allows(raw.blending, "normal"))
             && allows(raw.alphaWriting, "default")
         guard (allows(raw.blending, "normal") || provenRawOverwrite), allows(raw.depthTest, "disabled"),
               allows(raw.depthWrite, "disabled"), allows(raw.cullMode, "nocull"),
@@ -723,11 +726,9 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                 let textureFormatSlots = try formatSlots.get()
                 let seedSamplers = try SceneResolvedMaterialShaderSchema.unconditionalSamplers(template)
                 var samplers = try SceneResolvedMaterialShaderSchema.reachableSamplers(
-                    template,
-                    textureFormatSlots: textureFormatSlots,
+                    template, textureFormatSlots: textureFormatSlots,
                     implicitFramebufferIdentity: implicitFramebufferIdentity,
-                    sourceFormats: sourceFormats,
-                    seedSamplers: seedSamplers
+                    sourceFormats: sourceFormats, seedSamplers: seedSamplers
                 )
                 let reachableSamplerSlots = Set(samplers.keys)
                 // Non-presence declarations participate before the fixed point. A

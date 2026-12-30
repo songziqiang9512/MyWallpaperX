@@ -34,6 +34,10 @@ nonisolated struct SceneAssetCatalog {
             let depthWrite: String?
             let cullMode: String?
             let alphaWriting: String?
+
+            var usesVertexColor: Bool {
+                combos.contains { $0.key.lowercased() == "vertexcolor" && $0.value == 1 }
+            }
         }
 
         let relativePath: String
@@ -106,31 +110,33 @@ nonisolated struct SceneAssetCatalogLoader {
         static let imageModel = Self(rawValue: 4)
     }
 
-    /// Only actual preload registrations from admitted modules add materials.
-    nonisolated func scriptModelMaterialPaths(
+    /// Resolve registered model materials before any callback can create a mesh.
+    nonisolated func scriptModelMaterials(
         registeredPaths: Set<String>, resourceView: SceneResourceView,
         checkCancellation: (() throws -> Void)?
-    ) throws -> [String] {
-        guard !registeredPaths.isEmpty,
-              resourceView.resolvedResource(relativePath: "shaders/flat.vert")?.source == .stock,
-              resourceView.resolvedResource(relativePath: "shaders/flat.frag")?.source == .stock else { return [] }
-        return try registeredPaths.sorted().compactMap { path in
+    ) throws -> [(path: String, pass: SceneAssetCatalog.MaterialAsset.Pass)] {
+        try registeredPaths.sorted().compactMap { path in
             try checkCancellation?()
             guard let resource = resourceView.resolvedResource(relativePath: path),
                   resource.kind == .material,
                   let material = try loadMaterial(resource, declaredTexturePropertyKeys: [],
                                                   checkCancellation: checkCancellation),
                   material.passes.count == 1, let pass = material.passes.first,
-                  pass.shader == "flat", pass.combos == ["vertexcolor": 1],
-                  pass.textures.isEmpty, pass.userTextureInputs.isEmpty,
-                  pass.constantShaderValues.isEmpty, pass.userShaderValues.isEmpty,
+                  pass.userTextureInputs.isEmpty, pass.userShaderValues.isEmpty,
                   let state = SceneMaterialRenderState.compile(
                     blending: pass.blending, depthTest: pass.depthTest ?? "disabled",
                     depthWrite: pass.depthWrite ?? "disabled", cullMode: pass.cullMode ?? "nocull",
                     alphaWriting: pass.alphaWriting),
-                  state.blending == .translucent, !state.requiresDepthAttachment,
-                  state.cullMode == .noCull, state.alphaWriting == .unspecified else { return nil }
-            return path
+                  (state.blending == .translucent || state.blending == .additive), !state.requiresDepthAttachment,
+                  state.cullMode == .noCull, state.alphaWriting != .enabled else { return nil }
+            if pass.textureSlots.isEmpty {
+                guard let shader = pass.shader, SceneBuiltinShaderIdentity.isNeutralSolid(shader),
+                      pass.combos.count == 1, pass.usesVertexColor,
+                      pass.constantShaderValues.isEmpty,
+                      resourceView.resolvedResource(relativePath: "shaders/\(shader).vert")?.source == .stock,
+                      resourceView.resolvedResource(relativePath: "shaders/\(shader).frag")?.source == .stock else { return nil }
+            } else if pass.textureSlots.count != 1 || pass.textures.isEmpty { return nil }
+            return (path, pass)
         }
     }
 

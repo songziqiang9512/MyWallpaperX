@@ -76,6 +76,10 @@ nonisolated enum SceneResolvedMaterialScriptBindingClassifier {
         target: SceneDynamicTarget?,
         provenSceneScriptValueTargets: Set<SceneDynamicTarget>
     ) -> Projection? {
+        if case .effectConstant? = target, let target, provenSceneScriptValueTargets.contains(target),
+           authored.scriptSource == nil, authored.timeline == nil, authored.userBinding == nil {
+            return .value(.sceneScript)
+        }
         guard let source = authored.scriptSource, !source.isEmpty else {
             return nil
         }

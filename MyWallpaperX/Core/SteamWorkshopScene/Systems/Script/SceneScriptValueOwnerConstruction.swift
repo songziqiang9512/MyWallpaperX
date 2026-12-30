@@ -102,12 +102,12 @@ nonisolated extension SceneScriptValueOwner {
         var creationResult = MWX_SCENE_QUICKJS_INVALID_ARGUMENT
         let readOnly = valueType == .bool && !allowsStatefulLayerSideEffects
             && dynamicImagePathsByAuthoredIdentity.isEmpty
-        var preloadPaths = Set<String>()
-        let created = withUnsafeMutablePointer(to: &preloadPaths) { capture in
+        var registeredPaths = Set<String>()
+        let created = withUnsafeMutablePointer(to: &registeredPaths) { capture in
             mwx_scene_quickjs_domain_observe_asset_registrations(domain.handle, { opaque, path, length in
                 guard let opaque, let path,
                       let value = String(bytes: UnsafeRawBufferPointer(start: path, count: length),
-                                         encoding: .utf8) else { return }
+                                         encoding: .utf8), value.lowercased().hasSuffix(".json") else { return }
                 opaque.assumingMemoryBound(to: Set<String>.self).pointee.insert(value)
             }, capture)
             defer { mwx_scene_quickjs_domain_observe_asset_registrations(domain.handle, nil, nil) }
@@ -256,7 +256,7 @@ nonisolated extension SceneScriptValueOwner {
             exports: exports
         )
         domain.dynamicImageRequestedModelPaths.formUnion(imagePaths.values)
-        domain.preloadRegisteredAssetPaths.formUnion(preloadPaths)
+        domain.registeredModelMaterialPaths.formUnion(registeredPaths)
         if !readOnly { domain.retainsModelDefaultAliases = true }
     }
 

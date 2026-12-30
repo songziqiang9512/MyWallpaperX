@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """RF03 behavior against the real Swift simulator and authored JSON parser."""
 import json
-import shutil
 import subprocess
 import tempfile
 import unittest
@@ -153,7 +152,10 @@ import Foundation
         var random = periodic; random["maxperiodicduration"] = 1
         result["randomScheduleUnavailable"] = try make(emitter: random).playbackObservation == nil
         result["authoredChildrenUnavailable"] = try make(children: [["name": "missing-child.json"]]).playbackObservation == nil
-        result["multipleEmittersUnavailable"] = try make(multiple: true).playbackObservation == nil
+        let multiple = try make(multiple: true)
+        multiple.advance(by: 0.5)
+        result["multipleEmittersPlayTogether"] = multiple.playbackObservation?.rearmHasWork == true
+            && multiple.particles.count == 4
         result["unknownEmitterUnavailable"] = try make(emitter: ["name": "futureemitter", "rate": 0]).playbackObservation == nil
         let burst = try make(emitter: ["name": "boxrandom", "rate": 0, "instantaneous": 2, "delay": 0.5])
         burst.advance(by: 0.25)
@@ -984,13 +986,9 @@ class SceneParticlePlaybackSimulatorTests(unittest.TestCase):
             payloads = {}
             for mode, flags in [("debug", ["-D", "DEBUG"]), ("release", [])]:
                 binary = directory / ("fixture-" + mode)
-                compile_result = subprocess.run([shutil.which("swiftc"), "-O", *flags,
-                    *map(str, SWIFT_SOURCES), str(POLICY_HARNESS), str(harness), "-o", str(binary)], capture_output=True, text=True)
-                self.assertEqual(compile_result.returncode, 0, compile_result.stderr)
-                run = subprocess.run([str(binary)], capture_output=True, text=True)
-                self.assertEqual(run.returncode, 0, run.stderr)
-                print(mode + ": " + run.stdout + run.stderr)
-                payloads[mode] = json.loads(run.stdout)
+                subprocess.run(["swiftc", "-O", *flags, *map(str, SWIFT_SOURCES),
+                                str(POLICY_HARNESS), str(harness), "-o", str(binary)], check=True)
+                payloads[mode] = json.loads(subprocess.check_output([str(binary)]))
                 for name, passed in payloads[mode].items():
                     with self.subTest(mode=mode, name=name):
                         self.assertTrue(passed, name)

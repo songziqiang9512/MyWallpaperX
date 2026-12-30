@@ -453,7 +453,7 @@ class SceneVariantAnalysisCacheWireTests(unittest.TestCase):
         cls.work = Path(cls.temporary.name)
         cls.binary = cls.work / "wire-probe"
         cls.fixture = REPOSITORY_ROOT / "script/tests/fixtures/scene/material/SceneVariantAnalysisCacheWireChecks.swift"
-        cls.legacy = cls.fixture.parent / "variant_analysis_v22"
+        cls.legacy = REPOSITORY_ROOT / "script/tests/fixtures/variant_analysis_v22"
         cls.proof = Path(os.environ["MWX_VARIANT_WIRE_PROOF"]) if os.environ.get("MWX_VARIANT_WIRE_PROOF") else None
         command = ["xcrun", "--sdk", "macosx", "swiftc", "-parse-as-library",
                    str(SCENE_ROOT / "Compilation/Material/ScenePersistentCacheSupport.swift"),

@@ -38,7 +38,7 @@ nonisolated struct SceneGraphComposeTransitions: Equatable, Sendable {
 /// Functions are registered for explicit invocation only; compilation never
 /// turns a named function into an automatic clear operation.
 nonisolated struct SceneGraphAdmissionProduct {
-    let graph: SceneAuthoredEffectRenderPlan
+    var graph: SceneAuthoredEffectRenderPlan
     let clearFunctions: SceneGraphClearFunctionRegistry
     let conditionSnapshot: SceneGraphConditionComboSnapshot
     let composeTransitions: SceneGraphComposeTransitions

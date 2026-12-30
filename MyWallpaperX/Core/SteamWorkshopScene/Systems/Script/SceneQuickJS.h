@@ -56,7 +56,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_update_layer_particle_playback(
 // The instance projection is independent of playback-command admission.
 MWXSceneQuickJSResult mwx_scene_quickjs_domain_update_layer_particle_instance(
     MWXSceneQuickJSDomain *domain, uint32_t layer_index, uint32_t available,
-    double alpha, double rate, double count, double size, char *diagnostic, size_t diagnostic_capacity);
+    MWXSceneQuickJSParticleValues particle, char *diagnostic, size_t diagnostic_capacity);
 MWXSceneQuickJSResult mwx_scene_quickjs_owner_particle_instance_alpha(
     MWXSceneQuickJSOwner *owner, int64_t layer_id, double *alpha);
 size_t mwx_scene_quickjs_owner_particle_playback_command_count(const MWXSceneQuickJSOwner *owner);
@@ -318,6 +318,14 @@ size_t mwx_scene_quickjs_owner_puppet_bone_mutation_count(
     MWXSceneQuickJSOwner *owner
 );
 /* The constraint anchor's public world uses its query local and actual parent. */
+#define MWX_SCENE_QUICKJS_MAX_PUPPET_BONE_MUTATIONS 4096
+typedef struct MWXSceneQuickJSRig MWXSceneQuickJSRig;
+MWXSceneQuickJSRig *mwx_scene_quickjs_rig(MWXSceneQuickJSDomain *domain, int64_t layer_id,
+    uint32_t count, const double *locals);
+void mwx_scene_quickjs_rig_name(MWXSceneQuickJSRig *rig, uint32_t index, const char *name);
+void mwx_scene_quickjs_rig_pose(MWXSceneQuickJSRig *rig, uint32_t count, const float *locals);
+void mwx_scene_quickjs_rig_attachment(MWXSceneQuickJSRig *rig, const char *name, const float *matrix);
+
 MWXSceneQuickJSResult mwx_scene_quickjs_owner_configure_puppet_bones(
     MWXSceneQuickJSOwner *owner,
     int64_t layer_id,
@@ -573,10 +581,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_add_authored_layer_mutation_baseli
     const char *font,
     size_t font_length,
     double alpha,
-    double particle_alpha,
-    double particle_rate,
-    double particle_count,
-    double particle_size,
+    MWXSceneQuickJSParticleValues particle,
     double volume,
     double point_size,
     const double color[3],

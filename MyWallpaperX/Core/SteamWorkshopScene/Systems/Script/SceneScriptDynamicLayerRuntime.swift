@@ -59,7 +59,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
         preparedResourceLayerTemplates:
             [String: SceneScriptPreparedResourceLayerTemplate] = [:],
         textTemplates: [UInt64: SceneScriptPreparedTextTemplate] = [:],
-        preparedSoundDefinitions: [SceneDynamicTargetDefinition] = [],
+        preparedHandleDefinitions: [SceneDynamicTargetDefinition] = [],
         layerOrderProjection: (@Sendable (Set<UInt64>)
             -> Result<[Int]?, SceneScriptScalarRuntimeFailure>)? = nil
     ) {
@@ -90,7 +90,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
             guard let cameraLayerID = descriptor.camera.default2DOriginInputLayerID else { return definitions }
             return definitions.filter { $0.target != .layer(layerID: cameraLayerID, field: .origin) }
         }
-        let definitions = initialDefinitions + Self.staticCameraDefinitions(for: descriptor.camera) + preparedSoundDefinitions
+        let definitions = initialDefinitions + Self.staticCameraDefinitions(for: descriptor.camera) + preparedHandleDefinitions
         authoredDefinitionOrder = definitions.map(\.target)
         authoredDefinitionsByTarget = Dictionary(
             uniqueKeysWithValues: definitions.map { ($0.target, $0) }
@@ -292,18 +292,11 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
                     guard authoredLayer.contentKind == "particle" else {
                         return .failure(.invalidArgument("invalid authored particle instance target"))
                     }
-                    let values: [(SceneScriptLayerMutation.Fields, SceneDynamicParticleField, Double)] = [
-                        (.particleAlpha, .alpha, mutation.particleAlpha),
-                        (.particleRate, .rate, mutation.particleRate),
-                        (.particleCount, .count, mutation.particleCount),
-                        (.particleSize, .size, mutation.particleSize),
-                    ]
-                    for (field, targetField, value) in values where mutation.fields.contains(field) {
-                        let target = SceneDynamicTarget.particle(layerID: mutation.layerID, field: targetField)
+                    for (target, value) in mutation.particleValues {
                         guard authoredTargets.insert(target).inserted else {
                             return .failure(.invalidArgument("conflicting authored particle instance target"))
                         }
-                        candidateAuthoredValues[target] = .scalar(value)
+                        candidateAuthoredValues[target] = value
                         Self.ensureDefinition(for: target, layer: authoredLayer,
                             order: &candidateDefinitionOrder, definitions: &candidateDefinitions)
                     }
@@ -357,6 +350,17 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
                 }
                 guard mutation.fields.contains(.effectVisibility) == !mutation.effectVisibilities.isEmpty else {
                     return .failure(.invalidArgument("invalid effect visibility mutation fields"))
+                }
+                for (key, scalar) in mutation.effectProperties where authoredLayer.effects.indices.contains(key.index) {
+                    for pass in authoredLayer.effects[key.index].passes {
+                        let target = SceneDynamicTarget.effectConstant(layerID: mutation.layerID,
+                            effectIndex: key.index, passIndex: pass.passIndex, name: key.name)
+                        guard candidateDefinitions[target] != nil else { continue }
+                        guard authoredTargets.insert(target).inserted else {
+                            return .failure(.invalidArgument("conflicting effect property mutation"))
+                        }
+                        candidateAuthoredValues[target] = .scalar(scalar)
+                    }
                 }
                 for (effectIndex, visible) in mutation.effectVisibilities {
                     guard authoredLayer.effects.indices.contains(effectIndex) else {
@@ -502,7 +506,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
                     }
                     prepared = .preparedResourceLayer(mutation, template: template)
                 } else if let geometry = mutation.modelGeometry {
-                    guard mutation.isNewborn, geometry.vertices != nil, geometry.indices != nil else {
+                    guard mutation.isNewborn, geometry.vertices != nil else {
                         return .failure(.invalidArgument("script model geometry is unavailable"))
                     }
                     prepared = .scriptModel(mutation, identity: geometry.identity)

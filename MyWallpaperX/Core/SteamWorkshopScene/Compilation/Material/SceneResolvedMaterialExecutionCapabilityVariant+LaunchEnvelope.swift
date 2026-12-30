@@ -150,13 +150,13 @@ nonisolated extension SceneResolvedMaterialVariantCache {
         _ uses: [ChannelUse]
     ) -> Bool {
         !uses.isEmpty && uses.allSatisfy {
-            [.redOnly, .wholeVector].contains($0)
+            [.redOnly, .wholeVector, .resolutionOnly].contains($0)
         }
     }
 
     static func channelEnvelopeIsRedGreenCompatible(_ uses: [ChannelUse]) -> Bool {
         !uses.isEmpty && uses.allSatisfy {
-            [.redOnly, .greenOnly, .redGreenOnly, .wholeVector].contains($0)
+            [.redOnly, .greenOnly, .redGreenOnly, .wholeVector, .resolutionOnly].contains($0)
         }
     }
 

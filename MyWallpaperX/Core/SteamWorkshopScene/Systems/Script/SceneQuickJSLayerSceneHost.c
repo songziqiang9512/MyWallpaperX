@@ -700,16 +700,16 @@ static JSValue get_layer_index(
     (void)this_value; (void)magic;
     MWXSceneQuickJSOwner *owner = mwx_scene_quickjs_bound_handle_owner(context, opaque, false);
     if (argc != 1) return JS_ThrowTypeError(context, "getLayerIndex expects one layer");
+    if (!mwx_scene_quickjs_layer_callback_owns(owner)) return JS_NewInt32(context, -1);
     // Primitive selectors borrow getLayer's current order without creating a handle.
     if (JS_IsString(argv[0]) || JS_IsNumber(argv[0])) {
-        if (!mwx_scene_quickjs_layer_callback_owns(owner)) return JS_NewInt32(context, -1);
         const int32_t storage = layer_storage_for_selector(context, owner->domain, argv[0]);
         if (storage == LAYER_LOOKUP_EXCEPTION) return JS_EXCEPTION;
         return JS_NewInt32(context, storage < 0 ? -1 : owner->domain->layers[storage].order_index);
     }
-    MWXSceneQuickJSLayerRecord *record = mwx_scene_quickjs_layer_resolve_layer_argument(
-        context, owner, argv[0]
-    );
+    MWXSceneQuickJSLayerAccessHandle *reference = JS_GetOpaque(argv[0], owner->domain->layer_handle_class_id);
+    MWXSceneQuickJSLayerRecord *record = mwx_scene_quickjs_layer_record_for_handle(
+        reference, MWX_SCENE_QUICKJS_LAYER_AUTHORED_REFERENCE);
     return JS_NewInt32(context, record == NULL ? -1 : record->order_index);
 }
 

@@ -223,6 +223,7 @@ nonisolated struct SceneAuthoredEffectRenderPlan: Codable, Equatable {
         let bindings: [Binding]
         let commandSource: TextureIdentity?
         let commandTarget: TextureIdentity?
+        var preservesUnwrittenPixels: Bool?
         let compose: SceneJSONValue?
         let conditions: SceneJSONValue?
     }
@@ -270,7 +271,7 @@ nonisolated struct SceneAuthoredEffectRenderPlan: Codable, Equatable {
     let layerID: Int
     let effects: [Effect]
     let renderTargets: [RenderTarget]
-    let nodes: [Node]
+    var nodes: [Node]
     let finalOutput: TextureIdentity
     let blockers: [Blocker]
 

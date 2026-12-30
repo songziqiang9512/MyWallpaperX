@@ -235,11 +235,11 @@ nonisolated enum ScenePuppetLayerLoad {
     static func preparePose(
         for layer: SceneRenderDescriptor.Layer,
         asset preparation: AssetPreparation,
-        usesDefaultConfiguration: Bool = false
+        mayReceiveScriptPose: Bool = false, usesDefaultConfiguration: Bool = false
     ) -> PreparedPose? {
         guard layer.puppetMeshPath != nil else { return nil }
         let animationLayers = usesDefaultConfiguration ? [] : layer.puppetAnimationLayers
-        let hasInlineScript = !usesDefaultConfiguration && layer.hasInlineScript
+        let hasScriptPose = !usesDefaultConfiguration && (layer.hasInlineScript || mayReceiveScriptPose)
         let asset: PreparedAsset
         switch preparation {
         case let .ready(value):
@@ -301,11 +301,11 @@ nonisolated enum ScenePuppetLayerLoad {
         // still need the original animated geometry before a later script birth.
         if animationLayers.isEmpty || needsReferenceOnlyPlayback,
            case let .success(rig) = asset.rig,
-           hasInlineScript || rig.referenceLocalMatricesColumnMajor != nil || !asset.singleAnimations.isEmpty {
+           hasScriptPose || rig.referenceLocalMatricesColumnMajor != nil || !asset.singleAnimations.isEmpty {
             return evaluatedPose(asset: asset,
                 selection: .init(clips: [], composition: .layered),
                 kind: rig.referenceLocalMatricesColumnMajor != nil ? .reference
-                    : (hasInlineScript ? .script : .animation),
+                    : (hasScriptPose ? .script : .animation),
                 fallbackMessage: fallbackMessage)
         }
         return .init(geometry: .bind(asset, fallbackMessage: fallbackMessage))

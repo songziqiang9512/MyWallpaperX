@@ -494,7 +494,20 @@ nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog.LayerCapab
     ) {
         let capabilityID = UUID()
         let preparedStages: [SceneResolvedMaterialExecutionCapabilityCatalog.StageCapability] = stages.map { stage in
-            .init(product: stage.product, execution: stage.execution,
+            var product = stage.product
+            for index in product.graph.nodes.indices {
+                let node = product.graph.nodes[index]
+                guard node.kind == .material, let target = node.target, target.kind == .framebuffer,
+                      product.graph.renderTargets.contains(where: { $0.texture == target && $0.declaredUnique }),
+                      let material = materials[.init(effect: node.effect, nodeIndex: node.nodeIndex)] else { continue }
+                let variants = material.variants.launchEnvelopeCapabilitySnapshot().variants
+                if variants.contains(where: {
+                    SceneShaderSourceTextFacts.containsWord("discard_fragment", in: $0.frontendProgram.metalSource)
+                }) {
+                    product.graph.nodes[index].preservesUnwrittenPixels = true
+                }
+            }
+            return .init(product: product, execution: stage.execution,
                   passthroughTopologies: stage.passthroughTopologies,
                   preEncodeVisualFailureSlots: dependencyOwnership
                     .preEncodeVisualFailureSlots(in: stage.product.graph))
@@ -576,7 +589,7 @@ nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog.LayerCapab
         self.init(
             capabilityID: capabilityID,
             layerID: admitted.layerID,
-            admittedProducts: admitted.products,
+            admittedProducts: preparedStages.map(\.product),
             stages: preparedStages,
             pairPlan: admitted.pairPlan,
             materials: materials,

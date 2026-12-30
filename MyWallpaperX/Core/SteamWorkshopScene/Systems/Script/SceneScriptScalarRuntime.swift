@@ -53,7 +53,7 @@ nonisolated struct SceneScriptScalarBudget: Equatable, Sendable {
         heapBytes: 32 * 1024 * 1024,
         stackBytes: 512 * 1024,
         interruptBudget: 100_000,
-        maximumOwnerSourceBytes: 256 * 1024,
+        maximumOwnerSourceBytes: 2 * 1024 * 1024,
         maximumCandidateSourceBytes: 2 * 1024 * 1024,
         maximumNativeTransientBytes: 16 * 1024 * 1024
     )
@@ -121,7 +121,7 @@ nonisolated final class SceneScriptQuickJSDomain: @unchecked Sendable {
     var layerCatalogSignature: String?
     var dynamicImageAvailableModelPaths: [String] = []
     var dynamicImageRequestedModelPaths: Set<String> = []
-    var preloadRegisteredAssetPaths: Set<String> = []
+    var registeredModelMaterialPaths: Set<String> = []
     var retainsModelDefaultAliases = false
     var preparedResourceLayerCatalog: [String: SceneScriptPreparedResourceLayerTemplate]?
     var layerSnapshotGeneration: UInt64 = 0

@@ -12,9 +12,14 @@ SceneScript 是 property-bound ECMAScript：脚本附着于一个有类型的属
 
 当前使用真实 QuickJS-NG、模块解析和同一 domain 的 heap；不以源码形状、小解释器或 Swift 字典复制 JS 对象。绑定记录 source、owner、target、作者初值及值类型；模块、shared、闭包和脚本 owner 是不同寿命对象。
 
-初始化、属性事件、输入、媒体、动画和 destroy 由实际导出及当前 owner 调度。事件型/idle owner 不因缺 update 被当作不存在。数组、对象别名、RegExp 等语言行为归真实 VM；用户 API 和模块数学归项目 host/value 实现。
+初始化、属性事件、输入、媒体、动画和 destroy 由实际导出及当前 owner 调度。事件型/idle owner 不因缺 update 被当作不存在。仅在初始化时注册的音频缓冲也可以被共享函数读取，刷新已注册缓冲先于跳过空闲回调。数组、对象别名、RegExp 等语言行为归真实 VM；用户 API 和模块数学归项目 host/value 实现。
 
 媒体帧协调器在派发前让每类程序各观察一次输入，按作者顺序调度已注册目标，再处理各类剩余目标。汇总时跳过空批次，首个非空结果可直接复用；已有初始化失败或先前结果时继续合并。值和失败按目标保留后写结果，转发与视频目标取并集，副作用与命令按原顺序追加。局部拒绝只恢复对应目标的消费记录，不回退程序已观察的输入；整帧撤销仍恢复完整账本。
+
+<a id="script-dynamic-geometry"></a>
+### 动态几何与材质输入
+
+大段作者数据与程序共用场景源码总额，保留堆、栈、中断及原子回滚。骨骼局部角度写回原矩阵，保留位移与缩放。跨层引用按实际目标读取局部姿态和挂点，失败回调不发布写入。场景控制器可以驱动没有父节点或自身脚本的网格，准备阶段为这些原始图层保留脚本姿态。未配置的克隆沿用默认姿态。几何与材质的准备和绘制见[脚本模型数据](../architecture/runtime-architecture.md#script-model-data)。
 
 <a id="script-instance-property-input"></a>
 ### 脚本实例属性供货
@@ -40,12 +45,13 @@ Session 在原 AppKit 入口保留每条鼠标事件的位置。有窗口的事�
 | `thisLayer`、`thisScene`、layer 查询/枚举 | 原 LayerHost/SceneHost 与 typed snapshot | 句柄必须属于当前 domain/generation 且对象仍活；查询不取得资源或 graph 执行权 |
 | transform、visibility、alpha、color、文字等 | 原目标定义与 mutation journal | 仅已接入目标有 setter；属性类型和合法值在实际入口判定 |
 | `createLayer` | 现有动态图层模板与 Mutation Runtime | 已准备 image/solid/text、受限 composition 及[脚本模型数据](../architecture/runtime-architecture.md#script-model-data) |
-| `createModelData`、`applyData`、`destroyModelData` | 原图层事务与有序合成 | 单个索引三角形集合使用交错位置和颜色；同尺寸动态流更新独立于图层拓扑 |
+| `createModelData`、`applyData`、`destroyModelData` | 原图层事务与有序合成 | 单个三角形集合，可带索引。动态流更新独立于图层拓扑 |
+| `getEffect().setMaterialProperty` | 效果句柄与原属性事务 | 按图层、效果和参数名写入已声明的静态标量。同名多 pass 共用一次写入，不覆盖已有脚本、时间线或用户绑定 |
 | `destroyLayer` | committed topology 与原组件退休 | 不提前撤当前冻结帧/GPU 引用；重复 destroy 不复活实例 |
 | `sortLayer` | 当前拓扑排序 | 使用实际 layer handle 与合法位置；名称字符串不能代替该 handle 参数 |
 | 文字 clone/模板 | 原 String/Vector program、文本模板与 Store | definition 保留，活动实例有独立值和退出；不是复制 VM heap |
 
-[公开 `getLayerIndex`](https://docs.wallpaperengine.io/en/scene/scenescript/reference/class/IScene.html#getlayerindex-layer-string-number-ilayer-number) 对名称、当前绘制序号和真实 Layer 句柄返回该层在当前顺序中的位置。名称沿原 `getLayer` 的精确字节与首匹配规则，数字是从零开始的绘制序号而不是图层 ID。缺失、无效序号及不属于当前 owner 的句柄仍返回 `-1`，不转换作者对象或创建句柄。该查询不改变 `sortLayer`、销毁的发布边界或任何写入权限。
+[公开 `getLayerIndex`](https://docs.wallpaperengine.io/en/scene/scenescript/reference/class/IScene.html#getlayerindex-layer-string-number-ilayer-number) 对名称、当前绘制序号和真实 Layer 句柄返回该层在当前顺序中的位置。名称沿原 `getLayer` 的精确字节与首匹配规则，数字是从零开始的绘制序号而不是图层 ID。来自同一场景其他脚本的有效作者图层引用沿用字段读取的身份解析。缺失、过期或无效引用与越界序号返回 `-1`，不转换作者对象或创建句柄。该查询不改变 `sortLayer`、销毁的发布边界或任何写入权限。
 
 `getInitialLayerConfig` 的名称与绘制序号直接读取同一图层目录，不构造随后即丢弃的 Layer 句柄。传入实际句柄时仍核其原 owner 与存活状态。每次重新解码作者配置为独立对象，不返回运行时值；缺失、无效或已提交退休的目标仍按原规则返回 `null`，存活动态层无法提供作者配置时仍报错。
 
@@ -228,9 +234,9 @@ pass Combined wrapper依原timelineTargets精确匹配已编译目标，供hasCu
 <a id="particle-instance-scalars"></a>
 ### Particle instance 数值
 
-[粒子实例](https://docs.wallpaperengine.io/en/scene/scenescript/reference/class/IParticleSystemInstance.html)的 `alpha/size/rate/count` 复用原 Layer 身份、owner journal、snapshot/commit/discard 与 typed particle target，未声明时均为1。alpha 与 size 供出生，存量尺寸由原 SizeChange 等活动作者算子更新；count 缩放自然发射，rate 缩放原模拟步。显式 `emitParticles(n)` 保精确数量与调用点 alpha。该次出生的 size 取原调用所用已发布快照；回调内可立即读回新写入，正式发布后供后续出生。
+[粒子实例](https://docs.wallpaperengine.io/en/scene/scenescript/reference/class/IParticleSystemInstance.html)的 `alpha/size/rate/count` 复用原 Layer 身份、owner journal、snapshot/commit/discard 与 typed particle target，未声明时均为1。alpha 与 size 供出生，存量尺寸由原 SizeChange 等活动作者算子更新；count 缩放自然发射，rate 缩放原模拟步。显式 `emitParticles(n)` 保精确数量与调用点 alpha。每帧按实际粒子命令计入 64 条上限，骨骼与材质写入由各自的接口计数。该次出生的 size 取原调用所用已发布快照；回调内可立即读回新写入，正式发布后供后续出生。
 
-接入只一般化现有 alpha 访问器和原 C/Swift 记录中的独立字段位；原 publication 一次供四个当前值，显式出生继续读已有 typed 快照，不新增 owner、缓存、命令或模拟器。原 typed snapshot 和 root/child 的 override 消费者承接数值；getter 按本 owner 当前写入、读值 baseline、已冻结 snapshot 取值，setter 只在原入口检查真实有限 Number。C publication/baseline 的外部入口保 finite，Swift bridge、baseline 准备和 replay 只传已定型值，退出原 alpha 三处重复检查。非粒子、已退休或无实际 instance 消费者的句柄沿原局部失败，不新增幅度、整数或源码形状许可；现有 preparation 集合复用到当帧 admission，不重复扫描每屏资源。
+同一事务还承载 `speed/lifetime/brightness`、归一化颜色 `colorn` 和 `controlpoint0…7`。各字段独立标记，入口检查有限数值或向量。getter 按本回调写入、读值基线和冻结快照取值。多发射器按调用分摊显式出生总数，余数从当前出生序号起轮转。每个参与的发射器只计算一次控制点变换。该分配策略尚未与官方逐帧核对。
 
 当次接纳的 instance journal 进入原 frame projection，附着 scalar 返回继续按原 property-bound 合并次序覆盖同 target；已提交句柄值进入下一 preliminary。相反的自身 setter/返回及隐式 init 的输入交接尚无官方排序资格，不能由既有 alpha 行为升级为官方合同，也不为避开未知组合拒绝合法赋值。该范围不改通用 callback 仲裁或 C primitive 调度；需要改变这些职责时先返回独立设计。
 

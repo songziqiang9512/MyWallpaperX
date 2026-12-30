@@ -493,7 +493,7 @@ nonisolated enum SceneGenericShaderArtifactBuilder {
                 }
                 return nil
             }
-            let use = sampled ? try channelUse(of: name, in: metalSource) : "unproven"
+            let use = sampled ? try channelUse(of: name, in: metalSource) : "resolutionOnly"
             return .init(name: name, slot: slot, channelUse: use)
         }
     }

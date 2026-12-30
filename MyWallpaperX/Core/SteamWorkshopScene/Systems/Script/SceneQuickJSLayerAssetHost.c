@@ -63,8 +63,6 @@ static JSValue register_asset(
             context, "registerAsset is only available during module evaluation"
         );
     }
-    int preload = argc == 2 ? JS_ToBool(context, argv[1]) : 0;
-    if (preload < 0) return JS_EXCEPTION;
     size_t length = 0;
     const char *path = JS_ToCStringLen(context, &length, argv[0]);
     if (path == NULL) return JS_EXCEPTION;
@@ -73,7 +71,8 @@ static JSValue register_asset(
         return JS_ThrowTypeError(context, "registerAsset path is invalid");
     }
     MWXSceneQuickJSDomain *domain = owner->domain;
-    if (preload && !owner->value_only && domain->asset_registration_observer != NULL)
+    // The preload hint does not control whether the path is a valid model material.
+    if (!owner->value_only && domain->asset_registration_observer != NULL)
         domain->asset_registration_observer(domain->asset_registration_opaque, path, length);
     // The public asset value is the path itself. Prepared resources and their
     // authority remain with the existing catalog, not a private JS wrapper.

@@ -179,7 +179,7 @@ static void check_layer_index_operands(MWXSceneScriptQuickJSFixture *fixture) {
         "if(invalid.some(x=>index(x)!==-1)||index(first)!==0||index(moved)!==1)throw Error('handle/miss');"
         "const anchorIndex=index('anchor');"
         "success=anchorIndex===0&&index('C1')===1&&index(0)===0&&index(-0)===0&&index(1)===1;"
-        "shared.indexNamespace=thisScene;shared.indexForeignLayer=moved;"
+        "shared.indexNamespace=thisScene;shared.indexForeignLayer=moved;shared.anchor=first;"
         "thisScene.sortLayer(moved,anchorIndex<0?0:anchorIndex);"
         "success=success&&index('C1')===0&&index('anchor')===1&&index(0)===0&&index(first)===1;"
         "}else if(phase===2){"
@@ -221,6 +221,9 @@ static void check_layer_index_operands(MWXSceneScriptQuickJSFixture *fixture) {
             "if(s.getLayerIndex('anchor')!==-1||s.getLayerIndex(0)!==-1||"
             "s.getLayerIndex(thisLayer)!==-1||thisScene.getLayerIndex(shared.indexForeignLayer)!==-1)"
             "throw Error('borrowed owner or handle gained authority');"
+            "if(thisScene.getLayerIndex(shared.anchor)!==0)throw Error('shared anchor lost current rank');"
+            "let denied=false;try{thisScene.sortLayer(shared.anchor,0);}catch(e){denied=true;}"
+            "if(!denied)throw Error('shared reference granted mutation');"
             "if(thisScene.getInitialLayerConfig(shared.indexForeignLayer)!==null)throw Error('foreign initial handle');"
             "try{s.getInitialLayerConfig(0);}catch(e){if(e instanceof TypeError)return v;throw e;}"
             "throw Error('foreign initial namespace');}";

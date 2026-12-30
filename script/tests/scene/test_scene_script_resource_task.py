@@ -80,15 +80,15 @@ struct ScenePreparedBaseImageResources {
     let automaticMipSourceCount: Int?
     let scalablePlannedColorLayerIDs: Set<Int>
     let puppetClipping: [String: Int] = [:]
-    static func prepare(descriptor: SceneRenderDescriptor, resourceView: SceneResourceView,
+    static func prepare(descriptor: SceneRenderDescriptor, hasScriptLayerAccess: Bool, resourceView: SceneResourceView,
         device: MTLDevice, spriteTextureLoader: SceneMultiImageSpriteTextureLoader,
         sceneGeneration: UInt64, cacheDirectory: URL, effectivePropertyValues: [String: SceneUserPropertyValue],
         dynamicImageRequestsProvider: (() throws -> ImagePlanning)?,
         deferredBaseImageLayerIDs: Set<Int>, imageGeometryModels: [SceneAssetCatalog.ModelAsset],
         ordinaryColorMipLongEdge: Int?, automaticMipDensity: Double?,
-        geometryPrepared: ([Int: [Float]]) -> Void, uploadCommandQueue: SceneTextureUploadCommandQueue,
+        geometryPrepared: ([Int: [Float]], [Int: Int]) -> Void, uploadCommandQueue: SceneTextureUploadCommandQueue,
         decodeCacheBudget: SceneTextureDecodeCacheBudget, cancellationCheck: () throws -> Void) throws -> Self {
-        geometryPrepared([17:[200,100]])
+        geometryPrepared([17:[200,100]], [17:37])
         Backend.entered.signal()
         let requests = try dynamicImageRequestsProvider!()
         try cancellationCheck()
@@ -132,7 +132,7 @@ enum Backend { static var rejectPipeline = false; static let entered = DispatchS
 HARNESS = r'''
 @main enum Harness {
     static func task() -> ScenePreparedDeviceResourcesTask {
-        .init(descriptor: .init(), shadowsEnabled: true,
+        .init(descriptor: .init(), hasScriptLayerAccess: true, shadowsEnabled: true,
             pointVolumeQuality: .disabled, modelReflectionsEnabled: false,
             ordinaryColorMipLongEdge: 2048, automaticMipDensity: 0.5,
             resourceView: .init(), device: .init(), sceneGeneration: 1,
@@ -142,7 +142,8 @@ HARNESS = r'''
     static func main() throws {
         var out: [String: Any] = [:]
         let t = task(); t.start()
-        out["metadata"] = try t.preparedImageGeometry()[17] == [200,100]
+        let geometry = try t.preparedImageGeometry()
+        out["metadata"] = geometry.sizes[17] == [200,100] && geometry.boneCounts[17] == 37
         out["waitingReached"] = Backend.entered.wait(timeout: .now()+2) == .success
         let states: [SceneAssetTextureIdentity: SceneAssetTextureLaunchState] = [
             .init(token: 1): .ready, .init(token: 2): .preparedVideo, .init(token: 3): .absent]

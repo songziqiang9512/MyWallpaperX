@@ -109,6 +109,7 @@ nonisolated enum SceneGenericShaderAnalysisCache {
             return nil
         }
         append(loopBounds)
+        if input.usesPuppetAtlas { append("puppet-atlas") }
         if input.usesSourceRasterProjection { append("source-raster-projection") }
         return digest.sha256Hex()
     }
@@ -323,6 +324,7 @@ nonisolated final class SceneResolvedMaterialGenericShaderResolutionCache:
         let runtimeLoopBounds: SceneAuthoredShaderRuntimeLoopBounds
         var colorBoundary: SceneShaderColorBoundary? = nil
         var usesSourceRasterProjection = false
+        var usesPuppetAtlas = false
 
         func retainedCost(
             program: SceneAuthoredShaderProgram, premultipliedColorInputSlots: Set<Int>, requestKey: String,
@@ -570,7 +572,7 @@ nonisolated extension SceneResolvedMaterialGenericShaderArtifactCache {
             maximumStageSourceBytes:
                 SceneResolvedMaterialGenericShaderArtifactCache
                     .maximumRouteAnalysisSourceBytes,
-            usesSourceRasterProjection: input.usesSourceRasterProjection
+            usesSourceRasterProjection: input.usesSourceRasterProjection, usesPuppetAtlas: input.usesPuppetAtlas
         ) {
         case let .success(value): normalizedRouteFacts = value
         case .failure: normalizedRouteFacts = nil

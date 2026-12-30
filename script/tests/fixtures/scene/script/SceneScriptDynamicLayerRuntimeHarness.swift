@@ -22,7 +22,7 @@ nonisolated enum SceneDynamicValue: Equatable, Sendable {
 nonisolated enum SceneDynamicLayerField: Hashable, Sendable {
     case visibility, solid, perspective, imageAlignment, origin, scale, angles, color, alpha, volume
 }
-nonisolated enum SceneDynamicParticleField: Hashable, Sendable { case alpha, rate, count, size }
+nonisolated enum SceneDynamicParticleField: Hashable, Sendable { case alpha, rate, count, size, lifetime, brightness, speed, normalizedColor, controlPoint(Int) }
 nonisolated enum SceneDynamicTextField: Hashable, Sendable { case content, font, color, pointSize }
 nonisolated enum SceneDynamicCameraField: Hashable, Sendable {
     case origin, eye, center, up, zoom
@@ -97,15 +97,20 @@ nonisolated struct SceneDynamicSnapshot {
     subscript(_ target: SceneDynamicTarget) -> Resolved? { values[target].map { .init(value: $0) } }
 }
 
+nonisolated enum SceneParticleNumericValue: Sendable {
+    case vector([Double]), scalar(Double)
+    var scalarValue: Double? { if case let .scalar(x) = self { return x }; return nil }
+}
 nonisolated struct SceneParticleInstanceOverride: Sendable {
     struct BoundValue: Sendable {
-        struct NumericValue: Sendable { let scalarValue: Double? }
-        let value: NumericValue?
+        let value: SceneParticleNumericValue?
     }
     let alpha: BoundValue?
     var rate: BoundValue? = nil
     var count: BoundValue? = nil
     var size: BoundValue? = nil
+    var speed: BoundValue?, lifetime: BoundValue?, brightness: BoundValue?, normalizedColor: BoundValue?
+    var controlPoints: [Int: BoundValue] = [:]
 }
 
 // Observe which preparation leaves the real Runtime calls. These DTO factories
@@ -116,7 +121,12 @@ enum LayerFactoryCalls {
 }
 
 nonisolated struct SceneRenderDescriptor: Sendable {
-    struct Effect: Sendable { var visible: Bool? }
+    struct Effect: Sendable {
+        struct Constant: Sendable { let components: [Double]? }
+        struct Pass: Sendable { let passIndex: Int; let constantShaderValues: [String: Constant] }
+        var visible: Bool?
+        var passes: [Pass] = []
+    }
     struct Layer: Sendable {
         var parentID: Int? = nil
         var solid: Bool? = nil

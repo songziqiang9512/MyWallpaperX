@@ -674,6 +674,18 @@ enum Harness {
         guard case .success(let cursorHistoryPlan) = cursorHistoryResult else {
             fatalError("cursor history fixture rejected")
         }
+        let post = texture(.framebuffer, key: key, name: "graded")
+        let gradedHistory = graph(
+            targets: cursorHistory.renderTargets + [target(post, extent: fit512, format: "rgba_backbuffer", unique: true)],
+            nodes: Array(cursorHistory.nodes.prefix(2)) + [
+                node(2, key: key, target: post, reads: [input, rippleBuffer2]),
+                node(3, key: key, target: output, reads: [post]),
+            ], key: key, input: input, output: output
+        )
+        let gradedPlan = requirePlan(gradedHistory, materialNodeCount: 4)
+        var partial = gradedHistory
+        partial.nodes[2].preservesUnwrittenPixels = true
+        let partialPlan = requirePlan(partial, materialNodeCount: 4)
         let cursorHistoryExtraFirstInput = graph(
             targets: cursorHistory.renderTargets,
             nodes: [
@@ -871,6 +883,9 @@ enum Harness {
             ),
             "genericComposeAccepted": genericComposePlan.output == output,
             "cursorHistoryTargets": targetSummary(cursorHistoryPlan),
+            "gradedSeeds": gradedPlan.logicalTargets.filter { $0.lifetime.requiresHistorySeed }.map { $0.identity == rippleBuffer2 },
+            "gradedStateCount": SceneGraphRenderTargetPlan.boundedFeedbackHistoryProfile(in: gradedHistory)?.stateTargets.count ?? 0,
+            "partialSeeds": partialPlan.logicalTargets.filter { $0.lifetime.requiresHistorySeed }.map { $0.identity.name },
             "cursorHistoryExtraFirstInputFailure": failure(
                 cursorHistoryExtraFirstInput,
                 materialNodeCount: 3
@@ -1204,6 +1219,9 @@ class SceneGraphRenderTargetPlanTests(unittest.TestCase):
             self.result["cursorHistoryExtraFirstInputFailure"],
             "historyRequired",
         )
+        self.assertEqual(self.result["gradedSeeds"], [True])
+        self.assertEqual(self.result["partialSeeds"], ["state_omega", "graded"])
+        self.assertEqual(self.result["gradedStateCount"], 2)
         self.assertTrue(
             self.result["cursorHistoryCollapsedProbeMismatchRejected"]
         )

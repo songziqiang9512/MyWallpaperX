@@ -44,6 +44,8 @@ nonisolated extension ScenePreparedDeviceResources {
     nonisolated private struct SourceEnvelope {
         let cache: SceneResolvedMaterialVariantCache
         let outputDomain: OutputDomain
+        let buildsPuppetLayer: Bool
+        let readsBones: Bool
         let dynamicTargets: Set<SceneDynamicTarget>
         let hasAudioSpectrumConsumer: Bool
         let requiresSceneEnvironment: Bool
@@ -107,7 +109,8 @@ nonisolated extension ScenePreparedDeviceResources {
                     return SceneResolvedMaterialProgramFinalizer.finalize(input, variantCache: cache)
                 }, pixelFormat: format, outputDomain: primary.outputDomain,
                 sharedModelPath: entry.sharedModelPath, scriptModelPath: scriptModelPath,
-                bindsImageLayerColor: template.bindsImageLayerColor,
+                bindsImageLayerColor: template.bindsImageLayerColor, buildsPuppetLayer: primary.buildsPuppetLayer,
+                readsBones: primary.readsBones,
                 directLightSlots: primary.directLightSlots)
             logSink("source material prepared: owner=\(owner) variants=\(primary.variantCount) withoutEnvironment=\(withoutEnvironment != nil)")
         }
@@ -159,18 +162,20 @@ nonisolated extension ScenePreparedDeviceResources {
                 else if lightingBindings != stableLightingBindings { stableLightingBindings = nil }
             }
         }
+        let buildsPuppetLayer = envelope.variants.allSatisfy { $0.frontendProgram.vertexPositionInput?.buildsLayer == true }
+        let readsBones = envelope.variants.contains { $0.frontendProgram.vertexPositionInput?.readsBones == true }
         let requiresSceneEnvironment = cache.hasSceneEnvironmentConsumer
         guard let outputDomain = sourceOutputDomain(template: template, variants: envelope.variants,
             layerID: layerID, capturesMainTarget: capturesMainTarget, reject: reject) else { return nil }
         if let primary,
-           requiresSceneEnvironment || outputDomain != primary.outputDomain
+           requiresSceneEnvironment || outputDomain != primary.outputDomain || buildsPuppetLayer != primary.buildsPuppetLayer || readsBones != primary.readsBones
             || stableLightingBindings != primary.stableLightingBindings || directLightSlots != primary.directLightSlots {
             reject("source-material-lighting-or-output-domain-changed"); return nil
         }
         let plans = envelope.variants.compactMap { variant in
             SceneResolvedMaterialPassEncoder.WarmupPlan(
                 identity: owner, prepared: variant.preparedAssembly,
-                pixelFormat: format, writeMask: .all, device: device)
+                pixelFormat: format, writeMask: .all, passRole: variant.preparedAssembly.sourcePassRole, device: device)
         }
         guard plans.count == envelope.variants.count else {
             reject("pipeline-plan-incomplete"); return nil
@@ -179,7 +184,7 @@ nonisolated extension ScenePreparedDeviceResources {
         guard report.failedKeyCount == 0, report.readyKeyCount > 0 else {
             reject("pipeline-warmup"); return nil
         }
-        return .init(cache: cache, outputDomain: outputDomain,
+        return .init(cache: cache, outputDomain: outputDomain, buildsPuppetLayer: buildsPuppetLayer, readsBones: readsBones,
             dynamicTargets: Set(envelope.dynamicUniforms.map(\.target)),
             hasAudioSpectrumConsumer: cache.hasAudioSpectrumConsumer,
             requiresSceneEnvironment: requiresSceneEnvironment,

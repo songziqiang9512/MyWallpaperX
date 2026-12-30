@@ -2,7 +2,6 @@ import AppKit
 import Foundation
 import QuartzCore
 import Metal
-
 extension SceneDesktopWallpaperHost {
     struct PreparedLaunch {
         let model: SceneRuntimeModel
@@ -295,8 +294,10 @@ extension SceneDesktopWallpaperHost {
         )
         let requestedSampleCount = sceneRenderQuality.antiAliasing.sampleCount
         let deviceSampleCount = requestedSampleCount > 1 && device.supportsFamily(.apple7) && device.supportsTextureSampleCount(requestedSampleCount) ? requestedSampleCount : 1
+        let hasScriptLayerAccess = !model.sceneDocument.scriptBindings.isEmpty
         let deviceResourcesPreparation = ScenePreparedDeviceResourcesTask(
             descriptor: runtimeInput.renderDescriptor,
+            hasScriptLayerAccess: hasScriptLayerAccess,
             shadowsEnabled: sceneRenderQuality.shadows.isEnabled,
             pointVolumeQuality: sceneRenderQuality.volumeLighting,
             modelReflectionsEnabled: sceneRenderQuality.reflections == .enabled,
@@ -321,7 +322,7 @@ extension SceneDesktopWallpaperHost {
             deviceResourcesPreparation.cancel()
             _ = try? deviceResourcesPreparation.value()
         }
-        let preparedImageGeometry = try deviceResourcesPreparation.preparedImageGeometry()
+        let (preparedImageGeometry, boneCounts) = try deviceResourcesPreparation.preparedImageGeometry()
         runtimeInput = runtimeInput.applyingPreparedImageGeometry(preparedImageGeometry)
         authoredRenderDescriptor = authoredRenderDescriptor
             .applyingPreparedImageGeometry(preparedImageGeometry)
@@ -426,11 +427,10 @@ extension SceneDesktopWallpaperHost {
             throw SceneDesktopWallpaperHostLaunchError
                 .invalidBoundedSceneScriptProgramAt("vector-media-route")
         }
-        let provisionalSceneScriptValueTargets = propertyVectorScriptTargets
-            .union(sceneScriptScalarTargets)
-            .union(sceneScriptStringTargets)
-            .union(runtimeInput.scriptOwnedEffectVisibilityTargets)
-        let hasScriptLayerAccess = !model.sceneDocument.scriptBindings.isEmpty
+        let effectScalars = hasScriptLayerAccess ? runtimeInput.renderDescriptor.writableEffectScalars : []
+        let provisionalSceneScriptValueTargets = propertyVectorScriptTargets.union(sceneScriptScalarTargets)
+            .union(effectScalars.map(\.target))
+            .union(sceneScriptStringTargets).union(runtimeInput.scriptOwnedEffectVisibilityTargets)
         let visibilityCandidates = propertyVectorScriptTargets.union(propertyLayerVisibilityTargets)
         let visibilityPreparation: SceneDynamicLayerVisibilityRouteAdmission.Preparation? = if hasScriptLayerAccess || !visibilityCandidates.isEmpty {
             SceneDynamicLayerVisibilityRouteAdmission.preparation(
@@ -484,7 +484,7 @@ extension SceneDesktopWallpaperHost {
         let textureResolver = SceneTexturePathResolver(resourceView: model.resourceView, descriptor: runtimeInput.renderDescriptor)
         var resolvedMaterialCatalog = try SceneResolvedMaterialRuntimeCatalog(
             descriptor: runtimeInput.renderDescriptor,
-            admissionCandidates: resolvedMaterialAdmissionCandidates,
+            admissionCandidates: resolvedMaterialAdmissionCandidates, puppetBoneCounts: boneCounts,
             shaderContracts: runtimeInput.shaderContracts,
             userPropertyProducers: userPropertyProducers,
             provenSceneScriptValueTargets: provisionalSceneScriptValueTargets,
@@ -842,8 +842,8 @@ extension SceneDesktopWallpaperHost {
         baseMaterialProviderBindings = baseMaterialProviderBindings
             .preparingDynamicImageMaterials(resourceCatalog.lightingProfiles)
         try propertyVectorScriptProgram.domain?.configurePreparedResourceLayerCatalog(preparedResourceLayerTemplates)
-        let usesScriptModels = try propertyVectorScriptProgram.domain?.prepareModelMaterials(
-            resourceView: model.resourceView, checkCancellation: { try cancellation?.check() }) == true
+        let scriptModelMaterials = try propertyVectorScriptProgram.domain?.prepareModelMaterials(
+            resolver: textureResolver, loader: preparedDeviceResources.baseImages.textureLoader, device: device) { try cancellation?.check() } ?? []
 #if DEBUG
         NSLog("MWX LAUNCH-STAGE: stage=first-surface-join elapsedMs=%.0f", (CACurrentMediaTime() - resourcesStageStart) * 1000)
 #endif
@@ -855,7 +855,7 @@ extension SceneDesktopWallpaperHost {
             sceneScriptStringProgram: sceneScriptStringProgram,
             sceneScriptOwnerLayerIDs: sceneScriptOwnerLayerIDs,
             preparedResourceLayerTemplates: preparedResourceLayerTemplates,
-            usesScriptModels: usesScriptModels,
+            scriptModelMaterials: scriptModelMaterials, effectScalars: effectScalars,
             utilitySourceRoutes: SceneUtilityLayerSourceRoute.preparedResolutions(
                 in: runtimeInput.renderDescriptor,
                 resolvedMaterialLayerIDs: firstSurfaceRuntime.executionLayerIDs

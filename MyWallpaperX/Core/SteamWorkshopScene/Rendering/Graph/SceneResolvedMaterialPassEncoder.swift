@@ -10,6 +10,7 @@ nonisolated final class SceneResolvedMaterialPassEncoder: @unchecked Sendable {
         let fragmentOutput: SceneShaderColorRepresentation?
         let storedContent: SceneTextureContent
         let role: SceneResolvedMaterialProgram.PassRole
+        let preserveTarget: Bool
         let attachmentReadSlot: Int?
         var localRaster: (pipeline: MTLRenderPipelineState, projection: simd_float4x4, samples: Int)?
 #if DEBUG
@@ -70,6 +71,8 @@ nonisolated final class SceneResolvedMaterialPassEncoder: @unchecked Sendable {
         fileprivate var bindings: [Binding]
         fileprivate let recordEnvironmentSample: (() -> Void)?
         fileprivate let uniformBytes: Data
+        let usesPuppetAtlas: Bool
+        fileprivate let readsBones: Bool
         fileprivate let uniformBufferIndex: Int
     }
 
@@ -159,7 +162,7 @@ nonisolated final class SceneResolvedMaterialPassEncoder: @unchecked Sendable {
         prepareAuthorizedResult(
             program: program,
             target: target,
-            attachmentStorage: .color
+            attachmentStorage: .color, role: program.preparedAssembly.sourcePassRole
         )
     }
 
@@ -169,13 +172,13 @@ nonisolated final class SceneResolvedMaterialPassEncoder: @unchecked Sendable {
         program: SceneResolvedMaterialProgram,
         target: MTLTexture,
         attachmentStorage: SceneResolvedMaterialAttachmentKind,
-        partialCoverage: Bool = false
+        partialCoverage: Bool = false, preserveTarget: Bool = false
     ) -> Result<PreparedPass, PreparationFailure> {
         prepareAuthorizedResult(
             program: program,
             target: target,
             attachmentStorage: attachmentStorage,
-            partialCoverage: partialCoverage
+            partialCoverage: partialCoverage, preserveTarget: preserveTarget
         )
     }
 
@@ -189,7 +192,7 @@ nonisolated final class SceneResolvedMaterialPassEncoder: @unchecked Sendable {
         program: SceneResolvedMaterialProgram,
         target: MTLTexture,
         attachmentStorage: SceneResolvedMaterialAttachmentKind,
-        partialCoverage: Bool = false,
+        partialCoverage: Bool = false, preserveTarget: Bool = false,
         role: SceneResolvedMaterialProgram.PassRole = .offscreenOverwrite
     ) -> Result<PreparedPass, PreparationFailure> {
         guard let output = SceneResolvedMaterialAttachmentStorage.storedOutput(
@@ -208,7 +211,8 @@ nonisolated final class SceneResolvedMaterialPassEncoder: @unchecked Sendable {
            output.colorRepresentation != .straightAlpha {
             return .failure(.fragmentOutputRejected)
         }
-        let storedContent = output.content
+        let storedContent: SceneTextureContent = role == .offscreenMeshSourceOver
+            ? .color(.resolved(.premultipliedAlpha)) : output.content
         guard SceneResolvedMaterialAttachmentStorage.target(
             target,
             belongsTo: device,
@@ -270,7 +274,7 @@ nonisolated final class SceneResolvedMaterialPassEncoder: @unchecked Sendable {
         prepared = PreparedPass(
             fragmentOutput: output.colorRepresentation,
             storedContent: storedContent,
-            role: role,
+            role: role, preserveTarget: preserveTarget,
             attachmentReadSlot: read?.sourceSlot,
             ownerToken: ownerToken,
             resetGeneration: cached.generation,
@@ -279,6 +283,8 @@ nonisolated final class SceneResolvedMaterialPassEncoder: @unchecked Sendable {
             bindings: bindings,
             recordEnvironmentSample: recordEnvironmentSample,
             uniformBytes: program.uniformBytes,
+            usesPuppetAtlas: program.frontendProgram.vertexPositionInput?.usesMesh == true,
+            readsBones: program.frontendProgram.vertexPositionInput?.readsBones == true,
             uniformBufferIndex: program.frontendProgram.uniformBufferIndex
         )
 #if DEBUG
@@ -350,7 +356,7 @@ nonisolated final class SceneResolvedMaterialPassEncoder: @unchecked Sendable {
         target: MTLTexture,
         commandBuffer: MTLCommandBuffer
     ) -> ((MTLRenderCommandEncoder) -> Void)? {
-        guard pass.role != .offscreenOverwrite,
+        guard !pass.role.isOffscreen || pass.role.readsCurrentAttachment,
               target === pass.target,
               isValid(pass, commandBuffer: commandBuffer) else {
 #if DEBUG
@@ -392,9 +398,10 @@ nonisolated final class SceneResolvedMaterialPassEncoder: @unchecked Sendable {
     /// completed or committed graph transaction.
     func encode(
         _ pass: PreparedPass,
-        commandBuffer: MTLCommandBuffer
+        commandBuffer: MTLCommandBuffer, atlasMesh: ((MTLRenderCommandEncoder, Bool) -> Bool)? = nil
     ) -> Bool {
-        guard pass.role == .offscreenOverwrite,
+        guard pass.role.isOffscreen, !pass.role.readsCurrentAttachment,
+              pass.usesPuppetAtlas == (atlasMesh != nil),
               isValid(pass, commandBuffer: commandBuffer) else {
 #if DEBUG
             recordComposition(pass, encoded: false, reason: "material-pass-rejected")
@@ -409,7 +416,9 @@ nonisolated final class SceneResolvedMaterialPassEncoder: @unchecked Sendable {
         // (e.g. perspective effects) leaves regions unrasterized, and those
         // regions must compose as premultiplied transparent instead of
         // undefined attachment memory.
-        if pass.storedContent.isColorContent {
+        if pass.preserveTarget {
+            descriptor.colorAttachments[0].loadAction = .load
+        } else if pass.storedContent.isColorContent {
             descriptor.colorAttachments[0].loadAction = .clear
             descriptor.colorAttachments[0].clearColor = MTLClearColor(
                 red: 0,
@@ -437,8 +446,9 @@ nonisolated final class SceneResolvedMaterialPassEncoder: @unchecked Sendable {
         SceneGPUCensus.recordOffscreenRender(.resolvedMaterial)
 #endif
         encodeDraw(pass, encoder: encoder)
+        let drawn = atlasMesh?(encoder, pass.readsBones) ?? true
         encoder.endEncoding()
-        return true
+        return drawn
     }
 
     private func isValid(_ pass: PreparedPass, commandBuffer: MTLCommandBuffer) -> Bool {
@@ -486,7 +496,7 @@ nonisolated final class SceneResolvedMaterialPassEncoder: @unchecked Sendable {
             encoder.setVertexSamplerState(binding.sampler, index: binding.slot)
             encoder.setFragmentSamplerState(binding.sampler, index: binding.slot)
         }
-        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        if !pass.usesPuppetAtlas { encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4) }
         pass.recordEnvironmentSample?()
 #if DEBUG
         recordComposition(pass, encoded: true, physicalTarget: physicalTarget)
@@ -659,13 +669,33 @@ nonisolated final class SceneResolvedMaterialPassEncoder: @unchecked Sendable {
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.label = "Scene resolved material pass"
         descriptor.vertexFunction = vertex
+        if frontend.vertexPositionInput?.usesMesh == true {
+            let layout = MTLVertexDescriptor()
+            layout.attributes[0].format = .float2
+            layout.attributes[1].format = .float2
+            layout.attributes[1].offset = MemoryLayout<SceneQuadVertex>.offset(of: \.texcoord)!
+            layout.layouts[0].stride = MemoryLayout<SceneQuadVertex>.stride
+            if frontend.vertexPositionInput?.readsBones == true {
+                typealias Bind = ScenePuppetAnimationEvaluator.PreparedVertex
+                layout.attributes[0].format = .float3
+                layout.attributes[2].format = .uint4
+                layout.attributes[2].offset = MemoryLayout<Bind>.offset(of: \.boneIndices)!
+                layout.attributes[3].format = .float4
+                layout.attributes[3].offset = MemoryLayout<Bind>.offset(of: \.normalizedWeights)!
+                for slot in [0, 2, 3] { layout.attributes[slot].bufferIndex = 1 }
+                layout.layouts[1].stride = MemoryLayout<Bind>.stride
+            }
+            descriptor.vertexDescriptor = layout
+        }
         descriptor.fragmentFunction = fragment
         descriptor.rasterSampleCount = sampleCount
         descriptor.colorAttachments[0].pixelFormat = pixelFormat
-        descriptor.colorAttachments[0].isBlendingEnabled = !passRole.isOffscreen
-        if !passRole.isOffscreen {
+        let meshOver = passRole == .offscreenMeshSourceOver
+        descriptor.colorAttachments[0].isBlendingEnabled = meshOver || !passRole.isOffscreen
+        if descriptor.colorAttachments[0].isBlendingEnabled {
             let additive = passRole.terminalReplayBlendMode == 31
-            let straight = passRole == .terminalStraightSourceOver
+            let straight = (meshOver && frontend.colorBoundary?.outputRepresentation == .straightAlpha)
+                || passRole == .terminalStraightSourceOver
                 || passRole == .terminalStraightAdditive
                 || passRole == .terminalAttachmentStraightSourceOver
             descriptor.colorAttachments[0].rgbBlendOperation = .add

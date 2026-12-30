@@ -118,14 +118,18 @@ extension SceneDesktopWallpaperSession.Surface {
         let height = size.count > 1 ? size[1] : 0
         let tracksBackgroundBounds = tracksCursorBounds || (layer.colorBlendMode ?? 0) != 0
         if let (selection, evaluator, kind) = evaluated {
+            let source = metalView.renderer.imageCompositor.resolvedMaterialRuntime?.sourceMaterials[layer.id]
+            let usesStaticUVs = kind == .script && !tracksBackgroundBounds && asset.attachments.isEmpty
+                && clipping == nil && source?.buildsPuppetLayer == true
             switch ScenePuppetMeshGeometry.prepare(layerID: layer.id, mesh: asset.mesh,
                 atlasTexture: atlasTexture, layerWidth: width, layerHeight: height,
                 device: metalView.metalDevice, pipeline: preparedResources.imageLayerPipeline,
-                clipping: clipping, animated: true, tracksBackgroundBounds: tracksBackgroundBounds) {
+                clipping: clipping, animated: !usesStaticUVs, tracksBackgroundBounds: tracksBackgroundBounds,
+                skin: source?.readsBones == true ? evaluator : nil) {
             case let .success(output):
                 let state = ScenePuppetPlaybackState.make(layerID: layer.id, mesh: asset.mesh,
                     evaluator: evaluator, selection: selection, attachments: asset.attachments,
-                    tracksBackgroundBounds: tracksBackgroundBounds)
+                    tracksBackgroundBounds: tracksBackgroundBounds, usesStaticUVs: usesStaticUVs)
                 if case let .failure(failure) = playbackRuntime.register(layerID: layer.id,
                     selection: selection, authoredLayers: layer.puppetAnimationLayers,
                     availableSingleAnimations: pose.availableSingleAnimations) {
@@ -136,6 +140,7 @@ extension SceneDesktopWallpaperSession.Surface {
                     return .init(geometryProduct: nil, allowsMissingMeshTextureProduct: false,
                         message: "puppet animation definition rejected")
                 }
+                state.publishesSkinMatrices = source?.readsBones == true
                 puppetPlaybackStates[layer.id] = state
                 metalView.puppetGeometries[layer.id] = output.geometry
                 let message: String

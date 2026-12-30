@@ -46,6 +46,8 @@ nonisolated enum SceneResolvedMaterialTextureSlotPurpose {
         let hasPublishedColor: Bool
         switch candidate.reference {
         case .graph: hasPublishedColor = true
+        case let .provider(.system(name)):
+            hasPublishedColor = SceneTextureProviderIdentity.mediaThumbnail(forSystemName: name) != nil
         case .provider(.sceneBackground): hasPublishedColor = isLayerSourceMaterial
         default: hasPublishedColor = false
         }

@@ -2,16 +2,6 @@ import Foundation
 
 private nonisolated let sceneScriptMaximumOwnerLayerMutations = Int(MWX_SCENE_QUICKJS_MAX_LAYERS)
 
-private nonisolated extension SceneScriptModelGeometry {
-    init(copying streams: MWXSceneQuickJSModelStreams) {
-        self.init(identity: streams.identity,
-            vertices: streams.vertices.map { .init(revision: streams.vertex_revision,
-                bytes: Data(bytes: $0, count: streams.vertex_bytes)) },
-            indices: streams.indices.map { .init(revision: streams.index_revision,
-                bytes: Data(bytes: $0, count: streams.index_bytes)) })
-    }
-}
-
 /// Scene JSON and the renderer keep Euler angles in radians, while the public
 /// SceneScript layer API exposes degrees. Convert only at the VM boundary so
 /// authored storage, dynamic publication and world-frame math stay canonical.
@@ -106,12 +96,13 @@ nonisolated enum SceneScriptPuppetBoneMutationBridge {
 
     static func mutations(owner: OpaquePointer) -> Result<[SceneScriptPuppetBoneMutation], SceneScriptScalarRuntimeFailure> {
         let count = mwx_scene_quickjs_owner_puppet_bone_mutation_count(owner)
-        guard count <= 256 else { return .failure(.mutationOverflow("Puppet bone mutation buffer exceeded")) }
+        guard count > 0 else { return .success([]) }
+        guard count <= Int(MWX_SCENE_QUICKJS_MAX_PUPPET_BONE_MUTATIONS) else { return .failure(.mutationOverflow("Puppet bone mutation buffer exceeded")) }
         var output: [SceneScriptPuppetBoneMutation] = []
         output.reserveCapacity(count)
+        var diagnostic = [CChar](repeating: 0, count: 512)
         for index in 0..<count {
             var raw = MWXSceneQuickJSPuppetBoneMutation()
-            var diagnostic = [CChar](repeating: 0, count: 512)
             let result = mwx_scene_quickjs_owner_puppet_bone_mutation_at(owner, index, &raw, &diagnostic, diagnostic.count)
             guard result == MWX_SCENE_QUICKJS_OK, raw.layer_id >= -9_007_199_254_740_991,
                   raw.layer_id <= 9_007_199_254_740_991, raw.bone_index >= 0,
@@ -564,6 +555,11 @@ nonisolated enum SceneScriptLayerMutationBridge {
                   raw.effect_count == 0 || raw.effect_visible != nil else {
                 return .failure(.invalidArgument("invalid effect visibility mutation ABI"))
             }
+            var properties: [SceneScriptLayerMutation.EffectProperty: Double] = [:]
+            for entry in UnsafeBufferPointer(start: raw.effect_properties, count: Int(raw.effect_property_count)) {
+                let name = withUnsafeBytes(of: entry.name) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }
+                properties[.init(index: Int(entry.effect_index), name: name)] = entry.value
+            }
             var effectVisibilities: [Int: Bool] = [:]
             for effectIndex in 0..<Int(raw.effect_count) {
                 let value = raw.effect_visible![effectIndex]
@@ -600,9 +596,9 @@ nonisolated enum SceneScriptLayerMutationBridge {
                 pointSize: raw.point_size,
                 text: text, font: font,
                 assetPath: assetPath.nilIfEmpty,
-                ownerTarget: ownerTarget, effectVisibilities: effectVisibilities, solid: raw.solid != 0,
-                particleAlpha: raw.particle_alpha, particleRate: raw.particle_rate, particleCount: raw.particle_count,
-                particleSize: raw.particle_size,
+                ownerTarget: ownerTarget, effectVisibilities: effectVisibilities,
+                effectProperties: properties, solid: raw.solid != 0,
+                particle: raw.particle,
                 volume: raw.volume,
                 perspective: raw.perspective == 2 ? nil : raw.perspective != 0,
                 imageAlignment: raw.image_alignment == 0 ? nil

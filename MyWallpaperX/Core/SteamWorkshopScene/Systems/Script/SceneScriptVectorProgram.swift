@@ -420,14 +420,7 @@ nonisolated final class SceneScriptVectorProgram: @unchecked Sendable {
                     > frameLedger.consumedMediaTimelineGenerations[target, default: 0]
                     ? event : nil
             }
-            // Idle event owners keep their callback lifetime without entering a passthrough update.
-            if changedUserPropertiesJSON == nil,
-               pendingPlaybackEvent == nil, pendingMediaEvent == nil,
-               pendingPropertiesEvent == nil, pendingTimelineEvent == nil,
-               !binding.owner.requiresFrameEvaluation(for: frame) && !binding.hasCurrentAnimation {
-                continue
-            }
-            // Init and callbacks share this evaluation's audio generation.
+            // A shared buffer stays live even when its registering script has no update callback.
             if binding.owner.hasAudioRegistration {
                 switch binding.owner.refreshAudio(audioSpectrum) {
                 case .success:
@@ -461,6 +454,13 @@ nonisolated final class SceneScriptVectorProgram: @unchecked Sendable {
                     binding.owner.discardLayerMutations()
                     continue
                 }
+            }
+            // Idle event owners keep their callback lifetime without entering a passthrough update.
+            if changedUserPropertiesJSON == nil,
+               pendingPlaybackEvent == nil, pendingMediaEvent == nil,
+               pendingPropertiesEvent == nil, pendingTimelineEvent == nil,
+               !binding.owner.requiresFrameEvaluation(for: frame) && !binding.hasCurrentAnimation {
+                continue
             }
             var callbackMaterialMutations: [SceneScriptMaterialFunctionMutation] = []
             var callbackAnimationMutations: [SceneTimelinePlaybackMutation] = []

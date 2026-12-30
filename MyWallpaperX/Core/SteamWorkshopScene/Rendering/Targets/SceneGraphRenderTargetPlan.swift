@@ -373,6 +373,11 @@ nonisolated struct SceneGraphRenderTargetPlan: Equatable {
                     guard !composes, declarations[target] != nil else {
                         return .failure(.invalidAccess)
                     }
+                    // A material can discard fragments. Untouched pixels
+                    // of a private framebuffer still belong to the last committed frame.
+                    if firstWrites[target] == nil, node.preservesUnwrittenPixels == true {
+                        historySeedTargets.insert(target)
+                    }
                     firstWrites[target] = firstWrites[target] ?? node.nodeIndex
                     lastWrites[target] = node.nodeIndex
                 case .effectOutput:
@@ -491,7 +496,7 @@ nonisolated struct SceneGraphRenderTargetPlan: Equatable {
 
     /// Shared two-target feedback primitive: one history-seeded target feeds
     /// a first state update, the second update writes back to the seed target,
-    /// and one terminal material combines that state with the effect input.
+    /// and a material combines that state with the input before any post-processing.
     /// Names, paths and effect identities never participate in admission.
     static func boundedFeedbackHistoryProfile(
         in graph: Graph
@@ -517,9 +522,6 @@ nonisolated struct SceneGraphRenderTargetPlan: Equatable {
             descriptors: descriptors
         ) {
             return profile
-        }
-        guard authoredTargetDescriptorsAreEquivalent(graph.renderTargets) else {
-            return nil
         }
         return boundedFeedbackHistoryProfile(
             graph: graph,
@@ -598,25 +600,18 @@ nonisolated struct SceneGraphRenderTargetPlan: Equatable {
     ) -> FeedbackHistoryProfile? {
         guard graph.blockers.isEmpty,
               graph.effects.count == 1,
-              graph.renderTargets.count == 2,
-              graph.nodes.count == 3,
+              graph.nodes.count >= 3,
               let effect = graph.effects.first else { return nil }
-        let targets = Set(graph.renderTargets.map(\.texture))
-        guard let firstDescriptor = descriptors.values.first else { return nil }
-        guard targets.count == 2,
-              descriptors.count == 2,
-              targets.allSatisfy({
-                  $0.kind == .framebuffer
-                      && $0.layerID == effect.key.layerID
-                      && $0.effect == effect.key
-              }),
-              descriptors.values.allSatisfy({
-                  $0.format == .rgba8888
-                      && !$0.isUnique
-                      && $0.initialClear == nil
-                      && $0 == firstDescriptor
-              }) else { return nil }
         let nodes = graph.nodes.sorted { $0.nodeIndex < $1.nodeIndex }
+        guard let state = nodes[0].target, let seed = nodes[1].target, state != seed,
+              let descriptor = descriptors[state], descriptor == descriptors[seed],
+              descriptor.format == .rgba8888, !descriptor.isUnique, descriptor.initialClear == nil
+        else { return nil }
+        let targets: Set = [state, seed]
+        let pair = graph.renderTargets.filter { targets.contains($0.texture) }
+        guard pair.count == 2, authoredTargetDescriptorsAreEquivalent(pair),
+              targets.allSatisfy({ validTargetIdentity($0, effect: effect.key, layerID: graph.layerID) })
+        else { return nil }
         guard nodes.allSatisfy({
             $0.kind == .material
                 && $0.effect == effect.key
@@ -625,20 +620,18 @@ nonisolated struct SceneGraphRenderTargetPlan: Equatable {
                 && $0.commandTarget == nil
                 && ($0.compose == nil || $0.compose == .bool(false))
                 && $0.bindings.allSatisfy({ $0.conditions == nil })
-        }), let firstTarget = nodes[0].target,
-          nodes[0].bindings.count == 1,
-          let seedTarget = nodes[0].bindings.first?.texture,
-          targets.contains(seedTarget),
-          firstTarget != seedTarget,
-          targets == Set([firstTarget, seedTarget]),
-          nodes[1].target == seedTarget,
-          nodes[1].bindings.count == 1,
-          nodes[1].bindings.first?.texture == firstTarget,
-          nodes[2].target == effect.output,
+        }), nodes[0].bindings.map(\.texture) == [seed],
+          nodes[1].bindings.map(\.texture) == [state],
           nodes[2].bindings.count == 2,
-          Set(nodes[2].bindings.map(\.texture))
-              == Set([seedTarget, effect.input]) else { return nil }
-        return .init(seedTargets: [seedTarget], stateTargets: targets)
+          Set(nodes[2].bindings.map(\.texture)) == [seed, effect.input],
+          nodes.last?.target == effect.output else { return nil }
+        // A downstream color pass cannot overwrite a retained state texture.
+        for index in 2..<nodes.count {
+            guard let target = nodes[index].target, !targets.contains(target),
+                  index == 2 || nodes[index].bindings.contains(where: { $0.texture == nodes[index - 1].target })
+            else { return nil }
+        }
+        return .init(seedTargets: [seed], stateTargets: targets)
     }
 
 }

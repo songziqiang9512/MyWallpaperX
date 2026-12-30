@@ -144,6 +144,12 @@ typedef enum MWXSceneQuickJSLayerMutationKind {
     MWX_SCENE_QUICKJS_LAYER_MUTATION_DESTROY = 2
 } MWXSceneQuickJSLayerMutationKind;
 
+typedef struct {
+    double alpha, rate, count, size, speed, lifetime, brightness;
+    double colorn[3];
+    double points[8][3];
+} MWXSceneQuickJSParticleValues;
+
 typedef enum MWXSceneQuickJSLayerMutationField {
     MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_ORIGIN = 1u << 0,
     MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_SCALE = 1u << 1,
@@ -164,6 +170,22 @@ typedef enum MWXSceneQuickJSLayerMutationField {
     MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_COUNT = 1u << 16,
     MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_SIZE = 1u << 17,
     MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_IMAGE_ALIGNMENT = 1u << 18,
+    MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_SPEED = 1u << 19,
+    MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_LIFETIME = 1u << 20,
+    MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_BRIGHTNESS = 1u << 21,
+    MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_COLORN = 1u << 22,
+    MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_EFFECT_PROPERTY = 1u << 23,
+    MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_POINTS = 0xff000000u,
+    MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_INSTANCE =
+        MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_POINTS |
+        MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_ALPHA |
+        MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_RATE |
+        MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_COUNT |
+        MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_SIZE |
+        MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_SPEED |
+        MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_LIFETIME |
+        MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_BRIGHTNESS |
+        MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_COLORN,
 } MWXSceneQuickJSLayerMutationField;
 
 typedef enum MWXSceneQuickJSImageAlignment {
@@ -181,12 +203,21 @@ typedef enum MWXSceneQuickJSImageAlignment {
 
 typedef struct MWXSceneQuickJSModelStreams {
     uint64_t identity, vertex_revision, index_revision;
+    uint32_t vertex_stride, material_index;
     const float *vertices;
     const uint16_t *indices;
     size_t vertex_bytes, index_bytes;
 } MWXSceneQuickJSModelStreams;
 
+typedef struct {
+    uint32_t effect_index;
+    char name[128];
+    double value;
+} MWXSceneQuickJSEffectProperty;
+
 typedef struct MWXSceneQuickJSLayerMutation {
+    const MWXSceneQuickJSEffectProperty *effect_properties;
+    uint32_t effect_property_count;
     uint32_t effect_count;
     const uint8_t *effect_visible; /* 0/1 writes, 2 untouched */
     uint32_t kind;
@@ -201,10 +232,7 @@ typedef struct MWXSceneQuickJSLayerMutation {
     uint32_t size_available; /* dynamic image creation geometry, read-only */
     double size[2];
     double alpha;
-    double particle_alpha;
-    double particle_rate;
-    double particle_count;
-    double particle_size;
+    MWXSceneQuickJSParticleValues particle;
     double volume;
     double origin[3];
     double scale[3];

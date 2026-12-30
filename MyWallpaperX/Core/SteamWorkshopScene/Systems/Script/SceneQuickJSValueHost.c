@@ -285,6 +285,8 @@ bool mwx_scene_quickjs_install_value_host(MWXSceneQuickJSDomain *domain) {
         "static identity(){return new Mat4();}"
         "static fromTranslation(v){const r=new Mat4();r.m[12]=Number(v.x);r.m[13]=Number(v.y);r.m[14]=Number(v.z||0);return r;}"
         "translation(v){if(v===undefined)return new Vec3(this.m[12],this.m[13],this.m[14]);this.m[12]=Number(v.x);this.m[13]=Number(v.y);this.m[14]=Number(v.z||0);return this;}"
+        "transformDirection(v){const a=this.m;return new Vec3(a[0]*v.x+a[4]*v.y+a[8]*v.z,a[1]*v.x+a[5]*v.y+a[9]*v.z,a[2]*v.x+a[6]*v.y+a[10]*v.z);}"
+        "transformPoint(v){const p=this.transformDirection(v);return new Vec3(p.x+this.m[12],p.y+this.m[13],p.z+this.m[14]);}"
         "copy(){return new Mat4(this.m);}"
         "toString(){return this.m.join(' ');}"
         "}"

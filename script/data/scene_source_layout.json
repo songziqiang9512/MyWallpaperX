@@ -263,6 +263,7 @@
           "SceneGenericShaderScalarizedRGBPreservedAlphaLowering.swift",
           "SceneGenericShaderSingleSampleStraightAlphaPreservingLowering.swift",
           "SceneGenericShaderSourceNormalizer+Rewrites.swift",
+          "SceneGenericShaderSourceNormalizer+Vertex.swift",
           "SceneGenericShaderSourceNormalizer.swift",
           "SceneGenericShaderStageUniformAnalyzer.swift",
           "SceneGenericShaderStraightAlphaPreservingLowering+Utilities.swift",

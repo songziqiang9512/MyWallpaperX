@@ -16,7 +16,8 @@ import Foundation
             id: 42, layerIndex: 0, name: "puppet", visible: true,
             originXYZ: [0,0,0], scaleXYZ: [1,1,1], scaleHasScript: nil,
             alpha: 1, effects: []
-        )]))
+        ), .init(id: 71, layerIndex: 1, name: "sibling", visible: true,
+            originXYZ: [0,0,0], scaleXYZ: [1,1,1], scaleHasScript: nil, alpha: 1, effects: [])]))
         let owner = try SceneScriptValueOwner(
             domain: domain,
             source: """
@@ -28,6 +29,16 @@ import Foundation
             }
             export function cursorUp(e) { dragging = false; }
             export function update(v) {
+                if (v.x === 6 || v.x === 7) {
+                    const layer = thisScene.getLayer("sibling");
+                    const id = layer.getBoneIndex("renamed");
+                    if (v.x === 6) {
+                        layer.setLocalBoneOrigin(id, new Vec3(13, 2, 0));
+                        layer[['setLocal', 'Bone', 'Angles'].join('')](id, new Vec3(0, 0, Math.PI * .5));
+                    }
+                    return new Vec3(layer.getLocalBoneOrigin(id).x, layer.getLocalBoneAngles(id).z,
+                                    thisLayer.getLocalBoneOrigin(0).x);
+                }
                 if (v.x === 5 && dragging) {
                     const delta = input.cursorWorldPosition.subtract(start);
                     const distance = delta.length();
@@ -121,7 +132,7 @@ import Foundation
                         throw new Error('abort mixed commands');
                     }
                     if(v.x===4) {
-                        for(let i=0;i<257;i++) {
+                        for(let i=0;i<=\(MWX_SCENE_QUICKJS_MAX_PUPPET_BONE_MUTATIONS);i++) {
                             if(i%2)thisLayer.setLocalBoneOrigin(bone,new Vec3(i,0,0));
                             else thisLayer.applyBonePhysicsImpulse(bone,new Vec3(i,0,0));
                         }
@@ -216,6 +227,13 @@ import Foundation
                 "failure":code,"message":message,"disabled":disabled,
                 "publishedWrites":mwx_scene_quickjs_owner_puppet_bone_mutation_count(candidate.handle)]
         }
+        let rig = mwx_scene_quickjs_rig(domain.handle, 71, 1, matrix(8))!
+        mwx_scene_quickjs_rig_name(rig, 0, "renamed")
+        let sibling = run(6)
+        let changes = try sibling.get().puppetBoneMutations
+        owner.discardLayerMutations()
+        let restored = try values(run(7))
+        owner.commitLayerMutations()
         let changed = run(1)
         let mutations = try changed.get().puppetBoneMutations
         owner.discardLayerMutations()
@@ -275,6 +293,8 @@ import Foundation
         if case let .vector3(x,y,z) = atomic.value { atomicFacts += [x,y,z] }
         atomicOwner.discardLayerMutations()
         let result: [String: Any] = [
+            "sibling": try values(sibling), "restored": restored,
+            "destinations": changes.map(\.layerID),
             "rejectedWorldAfterValidWrite": atomicFacts,
             "impulse":try impulseChecks("left"),"renamedImpulse":try impulseChecks("leaf"),
             "unavailableName":try availabilityChecks(byName:true),"unavailableIndex":try availabilityChecks(byName:false),
@@ -303,6 +323,12 @@ class QuickJSPuppetBoneBehaviorTests(unittest.TestCase):
         if run.returncode:
             raise AssertionError(run.stderr[:5000])
         cls.result = json.loads(run.stdout.strip().splitlines()[-1])
+
+    def test_sibling_angle_preserves_local_origin_and_discards_with_owner(self):
+        self.assertEqual(self.result["destinations"], [71, 71])
+        self.assertEqual(self.result["restored"], [8, 0, 2])
+        self.assertEqual(self.result["sibling"][0::2], [13, 2])
+        self.assertAlmostEqual(self.result["sibling"][1], 1.57079632679)
 
     def test_world_setters_update_descendants_and_derive_local_journal(self):
         self.assertEqual(self.result['changed'], [31,11,25])

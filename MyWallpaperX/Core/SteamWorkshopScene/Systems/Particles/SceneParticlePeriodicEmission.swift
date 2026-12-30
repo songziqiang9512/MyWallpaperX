@@ -400,8 +400,18 @@ nonisolated extension SceneParticleDefinition {
     func preparedPlaybackWork(
         instanceOverride: SceneParticleInstanceOverride?, hasLayerImageMap: Bool
     ) -> Bool? {
-        guard children.isEmpty, emitters.count == 1, let emitter = emitters.first,
-              emitter.hasValidDirectionsAndSign, emitter.boundedSpeedRange != nil,
+        guard children.isEmpty, !emitters.isEmpty else { return nil }
+        var hasWork = false
+        for emitter in emitters {
+            guard let active = playbackWork(emitter, instanceOverride, hasLayerImageMap) else { return nil }
+            hasWork = hasWork || active
+        }
+        return hasWork
+    }
+
+    private func playbackWork(_ emitter: SceneParticleEmitter,
+                              _ instanceOverride: SceneParticleInstanceOverride?, _ hasLayerImageMap: Bool) -> Bool? {
+        guard emitter.hasValidDirectionsAndSign, emitter.boundedSpeedRange != nil,
               emitterControlPointFrame(for: emitter, instanceOverride: instanceOverride,
                   dynamicControlPoints: [:], requiresLiveInput: false) != nil
         else { return nil }

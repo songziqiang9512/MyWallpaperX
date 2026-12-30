@@ -15,7 +15,8 @@ HARNESS = r'''
                         outgoingName: String? = nil) -> SceneRenderDescriptor { .init(layers: [
         .init(id: 1, layerIndex: 0, name: "controller", visible: true, originXYZ: [0,0,0], scaleXYZ: [1,1,1], scaleHasScript: false, alpha: 1, effects: []),
         .init(id: 2, layerIndex: 1, name: centralName, visible: true, originXYZ: [0,0,0], scaleXYZ: [1,1,1], scaleHasScript: false, alpha: 1,
-              effects: [.init(name: "beam", visible: false), .init(name: "beam", visible: true)], contentKind: "text", text: "card", textStyle: .init(fontPath: "fonts/original.ttf", colorRGB: nil, pointSize: 20)),
+              effects: [.init(name: "beam", passes: [.init(passIndex: 0, id: nil,
+                constantShaderValues: ["gain": .init(scriptSource: nil, components: [0.5])])], visible: false), .init(name: "beam", visible: true)], contentKind: "text", text: "card", textStyle: .init(fontPath: "fonts/original.ttf", colorRGB: nil, pointSize: 20)),
         .init(id: 3, layerIndex: 2, name: outgoingName ?? (renamed ? "clear-source" : "blank"), visible: true,
               originXYZ: [0,0,0], scaleXYZ: [1,1,1], alpha: 1, effects: [], contentKind: "image", sizeWH: [100,100])
     ]) }
@@ -447,6 +448,9 @@ HARNESS = r'''
             retained=layer.getEffect('beam');
             if(retained.name!=='beam') throw new Error('name');
             retained.visible=true;
+            const write = ['set','Material','Property'].join('');
+            retained[write]('gain',1);
+            retained[write]('gain',2+3);
             layer.font=firstFont;
             layer.font=secondFont;
             shared.effect=retained;
@@ -463,9 +467,15 @@ HARNESS = r'''
         out["failures"] = result.failures.count
         let mutations = SceneScriptLayerMutation.coalescing(result.layerMutations)
         out["effects"] = Dictionary(uniqueKeysWithValues: (mutations.first { $0.layerID == 2 }?.effectVisibilities ?? [:]).map { (String($0.key), $0.value ? 1 : 0) })
+        out["gain"] = mutations.first { $0.layerID == 2 }?.effectProperties[.init(index: 0, name: "gain")] ?? -1
         out["font"] = mutations.first { $0.layerID == 2 }?.font ?? ""
         out["origin"] = mutations.first { $0.layerID == 1 }?.origin.x ?? -1
-        let runtime = SceneScriptDynamicLayerRuntime(descriptor: descriptor, authoredMutationLayerIDs: [1,2])
+        let gain = SceneDynamicTarget.effectConstant(layerID: 2, effectIndex: 0, passIndex: 0, name: "gain")
+        let runtime = SceneScriptDynamicLayerRuntime(descriptor: descriptor, authoredMutationLayerIDs: [1,2],
+            preparedHandleDefinitions: [.init(target: gain, valueType: .scalar, authoredValue: .scalar(0.5))])
+        let before = SceneDynamicSnapshotResolver().resolve(frameIndex: 1, generation: 1,
+            definitions: runtime.authoredLayerDefinitions, sceneScriptValues: [:]).snapshot
+        out["gainInitial"] = before[gain]?.value == .scalar(0.5)
         let plan = runtime.preflightOwnerEffects(result.ownerEffects)
         out["rejected"] = plan.rejectedOwners.count
         out["beforeCommitEmpty"] = runtime.snapshot().authoredLayerValues[effect] == nil
@@ -474,6 +484,7 @@ HARNESS = r'''
         out["published"] = runtime.snapshot().authoredLayerValues[effect] == .bool(true)
         let snapshot = SceneDynamicSnapshotResolver().resolve(frameIndex: 2, generation: 2,
             definitions: runtime.authoredLayerDefinitions, sceneScriptValues: runtime.snapshot().authoredLayerValues).snapshot
+        out["gainPublished"] = snapshot[gain]?.value == .scalar(5)
         try domain.publishLayerSnapshot(snapshot, descriptor: descriptor)
         let reader = try SceneScriptValueOwner(domain: domain, source: "export function update(v){return new Vec3(thisScene.getLayer('card').getEffect(0).visible?1:0,thisScene.getLayer('card').getEffect(1).visible?1:0,0);}", target: target, effectNames: [], allowsStatefulLayerSideEffects: true, generation: 1, budget: .default)
         if case let .success(value) = reader.evaluate(input: .vector3(0,0,0), frame: frame, scriptPropertiesJSON: "", userPropertiesJSON: "{}", expectedGeneration: 1, interruptBudget: nil) {
@@ -546,6 +557,8 @@ class CrossLayerEffectVisibilityTests(unittest.TestCase):
         self.assertEqual(self.result['effects'], {'0': 1, '1': 0})
         self.assertEqual(self.result['origin'], 5)
         self.assertEqual(self.result['font'], 'fonts/second.ttf')
+        self.assertEqual(self.result['gain'], 5)
+        self.assertTrue(self.result['gainInitial'] and self.result['gainPublished'])
 
     def test_effect_snapshot_discard_and_peer_reuse(self):
         authored, changed = [0, 1, 2], [1, 1, 2]

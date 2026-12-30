@@ -51,7 +51,7 @@
 - `compose` 表示有序的 full-frame 合成转换，只在已证明的图形态执行；不是任意节点的通用 blend 开关。
 - condition 在准备期消费当时可证明的 combo/provider；被裁掉的 target 或节点不能留下悬空活 binding。
 - definition function 是显式调用的动作登记；Shader `[PASS]` 是 shader 变体元数据。两者都不自动成为 graph pass。
-- `unique` FBO 可承接跨帧 history。显式 clear 是初始化值，不能误作每帧清空历史；当前 graph 的安全写读和完成关系由 target plan 裁决。
+- `unique` FBO 可承接跨帧 history。显式 clear 是初始化值。准备阶段记录可能丢弃片元的写入。若该写入是本帧对目标的首次写入，target plan 沿用已有历史初始化路径，编码时保留未写像素。完整覆盖的首次写入不为此复制历史。
 
 源码：[作者计划](../../../MyWallpaperX/Core/SteamWorkshopScene/Compilation/Graph/SceneAuthoredEffectRenderPlanner.swift)、[GraphAdmission](../../../MyWallpaperX/Core/SteamWorkshopScene/Compilation/Graph/SceneGraphAdmissionCompiler.swift)。执行与局部失败见[Effect](effect-execution-coverage.md)。
 

@@ -628,6 +628,15 @@ private enum ScenePuppetPreparationCases {
         let withoutReference = sourceLayer(4, mesh: "bind.mdl", animated: true, script: true)
         output["default-bind"] = try describe(ScenePuppetLayerLoad.preparePose(
             for: withoutReference, asset: asset("bind.mdl"), usesDefaultConfiguration: true))
+        let driven = sourceLayer(79, mesh: "bind.mdl")
+        for enabled in [false, true] {
+            let prepared = try ScenePreparedPuppetResources.prepare(
+                descriptor: .init(layers: [noMesh, driven]), resourceView: resourceView,
+                hasScriptLayerAccess: enabled, cancellationCheck: {})
+            output[enabled ? "external-controller" : "no-controller"] =
+                try describe(prepared.posesByLayerID[driven.id])
+            output["clone-without-controller"] = try describe(prepared.defaultPose(for: driven))
+        }
 
         var exactBind: [String: Any] = [:]
         for path in ["bind-shear.mdl", "bind-small.mdl"] {

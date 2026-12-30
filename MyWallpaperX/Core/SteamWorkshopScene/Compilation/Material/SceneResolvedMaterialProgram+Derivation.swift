@@ -8,6 +8,7 @@ nonisolated extension SceneResolvedMaterialProgram {
         let preparedShader: SceneShaderPreparedProgram
         let frontendProgram: SceneAuthoredShaderProgram
         let renderState: SceneMaterialRenderState
+        let sourcePassRole: PassRole
         let runtimeLoopBounds: SceneAuthoredShaderRuntimeLoopBounds
         let preparedUniformBindings: [SceneResolvedMaterialPreparedUniformBinding]
         let activeUniformIdentities: [ActiveUniformIdentity]
@@ -95,6 +96,10 @@ nonisolated extension SceneResolvedMaterialProgram {
             self.preparedShader = preparedShader
             frontendProgram = frontend
             self.renderState = renderState
+            // Projected strips can overlap. Transparent fragments must preserve earlier strips.
+            sourcePassRole = frontend.vertexPositionInput?.buildsLayer == true
+                && renderState.rawValues.blending?.lowercased() == "translucent"
+                ? .offscreenMeshSourceOver : .offscreenOverwrite
             self.runtimeLoopBounds = runtimeLoopBounds
             self.preparedUniformBindings = preparedUniformBindings
             activeTextureSlots = slots
@@ -376,12 +381,12 @@ nonisolated enum SceneResolvedMaterialProgramDerivation {
             let candidate = slot.resource.publication.candidate
             if candidate.content == .scalarRedUnorm
                 || candidate.content == .scalarRedFloat16,
-               ![.redOnly, .wholeVector].contains(frontendBinding.channelUse) {
+               ![.redOnly, .wholeVector, .resolutionOnly].contains(frontendBinding.channelUse) {
                 return nil
             }
             if candidate.content == .redGreenUnorm
                 || candidate.content == .redGreenFloat16,
-               ![.redOnly, .greenOnly, .redGreenOnly, .wholeVector]
+               ![.redOnly, .greenOnly, .redGreenOnly, .wholeVector, .resolutionOnly]
                 .contains(frontendBinding.channelUse) {
                 return nil
             }

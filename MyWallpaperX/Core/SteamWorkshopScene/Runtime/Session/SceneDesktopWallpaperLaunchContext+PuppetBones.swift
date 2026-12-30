@@ -18,6 +18,13 @@ extension SceneDesktopWallpaperLaunchContext {
                   case let .ready(asset)? = preparedDeviceResources.baseImages.puppets.assetsByMeshPath[meshPath.lowercased()],
                   let bones = ScenePuppetLayerLoad.boneConfiguration(for: asset, layerID: layer.id)
             else { continue }
+            if let domain = propertyVectorScriptProgram.domain,
+               let rig = mwx_scene_quickjs_rig(domain.handle, Int64(layer.id),
+                    UInt32(bones.localMatrices.count / 16), bones.localMatrices) {
+                for (index, name) in bones.names.enumerated() {
+                    mwx_scene_quickjs_rig_name(rig, UInt32(index), name)
+                }
+            }
             _ = try configurePuppetBones(
                 layerID: layer.id, names: bones.names,
                 parents: bones.parentIndices,

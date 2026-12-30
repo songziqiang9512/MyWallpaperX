@@ -490,6 +490,7 @@ static void clear_layer_mutation_buffers(
         free(mutation->text);
         free(mutation->font);
         free(mutation->effect_visible);
+        free(mutation->effect_properties);
         *mutation = (MWXSceneQuickJSAuthoredLayerMutationRecord){0};
     }
     owner->authored_layer_mutation_count = 0;

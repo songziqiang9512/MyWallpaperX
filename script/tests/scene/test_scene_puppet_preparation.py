@@ -719,6 +719,11 @@ class ScenePuppetPreparationTests(unittest.TestCase):
         self.assertFalse(self.result["bad-reference"]["bonesAvailable"])
         self.assertIn("reference", self.result["bad-reference"]["pose"]["fallback"])
 
+    def test_external_controller_drives_plain_rig_without_animating_default_clones(self) -> None:
+        self.assertEqual(self.result["external-controller"]["kind"], "script")
+        self.assertEqual(self.result["no-controller"]["kind"], "bind")
+        self.assertEqual(self.result["clone-without-controller"]["kind"], "bind")
+
     def test_prepared_asset_and_bones_survive_removing_the_input_file(self) -> None:
         row = self.result["reuse"]
         self.assertFalse(row["fileExists"], row)

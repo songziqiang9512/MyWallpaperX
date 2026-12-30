@@ -118,7 +118,7 @@ class SceneMetalView: NSView {
         allowsProjectedSpotVolume: Bool = true,
         allowsSceneReflection: Bool = true,
         hasNoReflectionReceivers: Bool,
-        usesScriptModels: Bool = false,
+        scriptModelMaterials: [SceneScriptModelPipeline.Material] = [],
         bloomPreparation: SceneBloomConfiguration.Preparation,
         spotLightPlans: [Int: SceneSpotLightPlan],
         pipelineRepository: SceneImageEffectPipelineRepository,
@@ -147,7 +147,7 @@ class SceneMetalView: NSView {
             allowsProjectedSpotVolume: allowsProjectedSpotVolume,
             allowsSceneReflection: allowsSceneReflection,
             hasNoReflectionReceivers: hasNoReflectionReceivers,
-            usesScriptModels: usesScriptModels,
+            scriptModelMaterials: scriptModelMaterials,
             preparesBloom: bloomPreparation == .pipeline,
             spotLightPlans: spotLightPlans,
             pipelineRepository: pipelineRepository, resolvedMaterialRuntime: resolvedMaterialRuntime

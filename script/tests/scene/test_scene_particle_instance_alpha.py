@@ -202,7 +202,7 @@ import simd
             let admission = runtime.preflightOwnerEffects([effects(owner,value)])
             let simulation = try sim(multi:true)
             simulation.advance(by:1,dynamicInstanceOverride:override(resolution(runtime,admission.admittedEffects)))
-            results["layer-hierarchy-multi-emitter-without-playback-capability"] = simulation.playbackObservation == nil
+            results["layer-hierarchy-multi-emitter-with-playback-capability"] = simulation.playbackObservation?.liveAny == true
                 && admission.rejectedOwners.isEmpty && simulation.particles.count >= 4
                 && simulation.particles.allSatisfy{$0.alpha==0.5} && simulation.simulationTime == 0.5
             results["ordinary-layer-has-no-particle-definition"] = !runtime.authoredLayerDefinitions.contains{
@@ -299,10 +299,10 @@ import simd
             let mutation = value.layerMutations.first!
             let copies = [mutation.owned(by:origin),mutation.resolvingAssetPath(to:"own"),mutation.selectingAuthoredFields(.particleInstance)]
             results["mutation-copies-preserve-independent-instance-fields"] = copies.allSatisfy{
-                $0.particleAlpha==0.75 && $0.particleRate==0.5 && $0.particleCount==2 && $0.particleSize==0.5}
+                $0.particle.alpha==0.75 && $0.particle.rate==0.5 && $0.particle.count==2 && $0.particle.size==0.5}
             let coalesced = SceneScriptLayerMutation.coalescing([mutation,mutation.selectingAuthoredFields(.origin)]).first
-            results["mutation-coalescing-preserves-independent-instance-fields"] = coalesced?.particleAlpha == 0.75
-                && coalesced?.particleRate == 0.5 && coalesced?.particleCount == 2 && coalesced?.particleSize == 0.5
+            results["mutation-coalescing-preserves-independent-instance-fields"] = coalesced?.particle.alpha == 0.75
+                && coalesced?.particle.rate == 0.5 && coalesced?.particle.count == 2 && coalesced?.particle.size == 0.5
             runtime.commit(admission.layerPlan);healthy.commitLayerMutations()
             let destroy = SceneScriptLayerMutation(kind:.destroy,isDynamic:false,fields:[],layerID:42,orderIndex:0,
                 visible:false,alpha:1,origin:.zero,scale:.init(repeating:1),angles:.zero,color:.init(repeating:1),pointSize:32,text:"",font:"",assetPath:nil)

@@ -91,17 +91,9 @@ nonisolated enum SceneScriptOwnerEffectsRuntimeValidation {
         }
         if hasPuppetBone {
             for owner in effects where !owner.puppetBoneMutations.isEmpty {
-                let ownerLayerID: Int? = {
-                    switch owner.ownerTarget {
-                    case .camera(.origin): return owner.sourceLayerID
-                    case let .layer(id, _), let .text(id, _), let .particle(id, _),
-                         let .effectConstant(id, _, _, _), let .effectVisibility(id, _),
-                         let .scriptInstanceProperty(id, _): return id
-                    default: return nil
-                    }
-                }()
-                let valid = ownerLayerID != nil && owner.puppetBoneMutations.allSatisfy {
-                    guard $0.layerID == ownerLayerID && $0.boneIndex >= 0 else { return false }
+                // The VM resolves the actual target through its live layer handle.
+                let valid = owner.puppetBoneMutations.allSatisfy {
+                    guard $0.boneIndex >= 0 else { return false }
                     switch $0.operation {
                     case let .matrix(matrix): return matrix.count == 16 && matrix.allSatisfy { Float($0).isFinite }
                     case let .impulse(value):

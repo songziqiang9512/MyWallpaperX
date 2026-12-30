@@ -281,7 +281,7 @@ extension SceneDesktopWallpaperSession {
                 allowsProjectedSpotVolume: preparedVolumeLighting.isEnabled,
                 allowsSceneReflection: sceneReflectionEnabled,
                 hasNoReflectionReceivers: launchContext.hasNoReflectionReceivers,
-                usesScriptModels: launchContext.frameSchema.usesScriptModels,
+                scriptModelMaterials: launchContext.frameSchema.scriptModelMaterials,
                 bloomPreparation: bloomPreparation,
                 spotLightPlans: launchContext.spotLightPlans,
                 pipelineRepository:

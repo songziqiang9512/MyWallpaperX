@@ -10,6 +10,7 @@ nonisolated struct ScenePreparedPuppetResources {
     static func prepare(
         descriptor: SceneRenderDescriptor,
         resourceView: SceneResourceView,
+        hasScriptLayerAccess: Bool = false,
         cancellationCheck: () throws -> Void
     ) throws -> Self {
         // Keep the first authored spelling for reads and each original
@@ -36,11 +37,13 @@ nonisolated struct ScenePreparedPuppetResources {
         }
         var poses: [Int: ScenePuppetLayerLoad.PreparedPose] = [:]
         var defaults: [String: ScenePuppetLayerLoad.PreparedPose] = [:]
+        // A controller can address any authored rig through a layer handle.
         for (index, key) in layerKeys {
             try cancellationCheck()
             guard let asset = assets[key] else { continue }
             let layer = descriptor.layers[index]
-            poses[layer.id] = ScenePuppetLayerLoad.preparePose(for: layer, asset: asset)
+            poses[layer.id] = ScenePuppetLayerLoad.preparePose(for: layer, asset: asset,
+                mayReceiveScriptPose: hasScriptLayerAccess)
             // An unavailable mesh does not qualify a newly created geometry.
             guard defaults[key] == nil, case .ready = asset else { continue }
             defaults[key] = ScenePuppetLayerLoad.preparePose(for: layer, asset: asset,

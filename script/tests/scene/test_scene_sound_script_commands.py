@@ -1,4 +1,4 @@
-"""Real QuickJS media transactions reach the existing AVQueuePlayer registry."""
+"""Real QuickJS media transactions reach the existing AVPlayer registry."""
 import json
 import subprocess
 import tempfile
@@ -210,7 +210,7 @@ struct SceneSoundPlaybackProgram {
         defer { propertyRegistry.stop() }
         let sources = Mirror(reflecting: propertyRegistry).children.first { $0.label == "sources" }!.value
         let source = Array(Mirror(reflecting: Mirror(reflecting: sources).children.first!.value).children)[1].value
-        let player = Mirror(reflecting: source).children.first { $0.value is AVQueuePlayer }!.value as! AVQueuePlayer
+        let player = Mirror(reflecting: source).children.first { $0.value is AVPlayer }!.value as! AVPlayer
         let item = player.currentItem
         propertyRegistry.apply(userValues: [volumeTarget: .scalar(0.75)], committedSnapshot: volumeSnapshot(user: [volumeTarget: .scalar(0.25)]))
         result["direct_property_still_uses_existing_player"] = player.volume == 0.75
@@ -220,7 +220,7 @@ struct SceneSoundPlaybackProgram {
         propertyRegistry.apply(userValues: [volumeTarget: .scalar(0.25)], committedSnapshot: rawScriptSnapshot)
         result["script_source_without_handle_provenance_keeps_property_updates"] = player.volume == 0.25
         let handleRuntime = SceneScriptDynamicLayerRuntime(descriptor: descriptor, authoredMutationLayerIDs: [],
-            preparedSoundDefinitions: volumeDefinitions)
+            preparedHandleDefinitions: volumeDefinitions)
         let handlePlan = handleRuntime.preflightOwnerEffects([.init(ownerTarget: gainBorrower.target,
             materialFunctionMutations: borrowedGain.materialFunctionMutations,
             animationMutations: borrowedGain.animationMutations, layerMutations: borrowedGain.layerMutations,

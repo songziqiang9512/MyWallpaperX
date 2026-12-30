@@ -292,6 +292,8 @@ private struct PositionInputOutput: Codable {
 }
 
 private struct VaryingLinkOutput: Codable {
+    let puppetUsesMeshInputs: Bool
+    let uvGeneratedMeshKeepsLayerPosition: Bool
     let deadMismatchAccepted: Bool
     let deadFragmentInterfaceRemoved: Bool
     let liveMismatchRejected: Bool
@@ -1295,6 +1297,32 @@ private struct GenericShaderArtifactHarness {
             case let .success(pair): dead = pair
             case .failure: dead = nil
             }
+            let atlas = try? SceneGenericShaderSourceNormalizer.normalize(
+                vertexSource: vertex.replacingOccurrences(of: "v_Live = a_TexCoord;",
+                    with: "v_Live = a_TexCoord + a_Position.xy;"),
+                fragmentSource: deadFragment, maximumStageSourceBytes: 64 * 1024,
+                usesPuppetAtlas: true
+            ).get()
+            let generated = try? SceneGenericShaderSourceNormalizer.normalize(
+                vertexSource: vertex.replacingOccurrences(of: "vec4(a_Position, 1.0)",
+                    with: "/* a_Position */ vec4(a_TexCoord.xy * 2.0 - 1.0, 0.0, 1.0)"),
+                fragmentSource: deadFragment, maximumStageSourceBytes: 64 * 1024,
+                usesPuppetAtlas: true
+            ).get()
+            let skinSource = """
+            uniform mat4x3 g_Bones[BONECOUNT];
+            attribute uvec4 a_BlendIndices;
+            attribute vec4 a_BlendWeights;
+
+            """ + vertex.replacingOccurrences(of: "v_Live = a_TexCoord;", with:
+                "vec3 warped = mul(vec4(a_Position, 1.0), g_Bones[a_BlendIndices.y]); v_Live = warped.xy * a_BlendWeights.y;")
+            let skinned = try? SceneGenericShaderSourceNormalizer.normalize(
+                vertexSource: skinSource, fragmentSource: deadFragment, maximumStageSourceBytes: 65536,
+                usesPuppetAtlas: true
+            ).get()
+            let nonMesh = try? SceneGenericShaderSourceNormalizer.normalize(
+                vertexSource: skinSource, fragmentSource: deadFragment, maximumStageSourceBytes: 65536
+            ).get()
             let commentOnlyDeclarationAccepted: Bool
             let commentOnlyDeclarationPruned: Bool
             switch SceneGenericShaderSourceNormalizer.normalize(
@@ -1445,6 +1473,15 @@ private struct GenericShaderArtifactHarness {
                 maximumStageSourceBytes: 64 * 1_024
             )
             let output = VaryingLinkOutput(
+                puppetUsesMeshInputs: atlas?.vertexPositionInput == .puppetAtlas
+                    && skinned?.vertexPositionInput == .skinnedAtlas && nonMesh == nil
+                    && atlas?.vertex.contains("in vec3 a_Position") == true
+                    && atlas?.vertex.contains("in vec2 a_TexCoord") == true
+                    && atlas?.vertex.contains("gl_VertexIndex") == false
+                    && dead?.vertex.contains("gl_VertexIndex") == true,
+                uvGeneratedMeshKeepsLayerPosition: generated?.vertexPositionInput == .puppetLayer
+                    && generated?.vertex.contains("a_TexCoord.xy * 2.0 - 1.0") == true
+                    && generated?.vertex.contains("gl_VertexIndex") == false,
                 deadMismatchAccepted: dead != nil,
                 deadFragmentInterfaceRemoved:
                     dead?.fragment.contains("in vec4 v_Optional") == false,
@@ -2084,7 +2121,8 @@ private struct GenericShaderArtifactHarness {
                 "void main() {",
                 "    vec4 scene = texture2D(g_Texture0, v_TexCoord);",
                 "    vec2 or_mwx = scene.xy;",
-                "    vec2 or = scene.zw;",
+                "    float active = scene.z;",
+                "    vec2 or = vec2(active, scene.w);",
                 "    gl_FragColor = vec4(or_mwx + or, scene.a);",
                 "}",
             ].joined(separator: "\n")
@@ -2123,7 +2161,8 @@ private struct GenericShaderArtifactHarness {
                     && !renamed.contains(" or + "),
                 cleanInputUntouched: !cleanOutput.contains("_mwx"),
                 collisionExtended:
-                    collidingOutput.contains("vec2 or_mwx_ = ")
+                    collidingOutput.contains("float active_mwx = ")
+                    && collidingOutput.contains("vec2 or_mwx_ = ")
                     && collidingOutput.contains("vec2 or_mwx = ")
             )
             FileHandle.standardOutput.write(try JSONEncoder().encode(output))
@@ -5515,6 +5554,8 @@ fragment Output mwxGenericFragment(texture2d<float> g_Texture0 [[texture(0)]], c
             text=True,
         )
         self.assertEqual(json.loads(completed.stdout), {
+            "puppetUsesMeshInputs": True,
+            "uvGeneratedMeshKeepsLayerPosition": True,
             "deadMismatchAccepted": True,
             "deadFragmentInterfaceRemoved": True,
             "liveMismatchRejected": True,

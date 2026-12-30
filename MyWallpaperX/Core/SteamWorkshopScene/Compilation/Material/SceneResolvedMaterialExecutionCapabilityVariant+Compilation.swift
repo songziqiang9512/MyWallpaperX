@@ -121,8 +121,12 @@ nonisolated extension SceneResolvedMaterialVariantCache {
                       let content = graphTextureContentFacts[identity] else { return nil }
                 return (slot, content)
             })
+        // R/RG feedback inputs keep their storage contract before the first
+        // writer of this frame and across swaps, even without a producer fact.
         let graphDataTextureSlots = Set(graphInputContents.compactMap {
             $0.value.isColorContent ? nil : $0.key
+        }).union(activeGraphTextureIdentities.compactMap {
+            graphTextureFormatFacts[$0.value] == nil ? nil : $0.key
         })
         let signalPassthroughContent: SceneTextureContent?
         if case let .passthrough(slot) = sourceColorTransfer,

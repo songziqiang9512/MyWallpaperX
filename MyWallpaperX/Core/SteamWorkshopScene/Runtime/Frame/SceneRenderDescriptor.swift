@@ -459,6 +459,11 @@ nonisolated struct SceneRenderDescriptorBuilder {
                 && pass.combos.allSatisfy { key, value in
                     value == 0 && (key == "FOG" || key == "LIGHTING" || key == "REFLECTION")
                 } && state?.supportsImageNormalDepth == true
+            if !builtinImage, contract?.sourceGraph != nil, state?.supportsImageAdditiveRGB == true {
+                // Offscreen shading writes the source, RGB addition belongs to the terminal draw.
+                facts[identity] = (state, nil, nil)
+                continue
+            }
             guard builtinImage || neutral || normalDepth else { continue }
             let additiveImage = builtinImage && shader == "genericimage2" && plainImageInput
                 && pass.combos["VERSION"] == 2

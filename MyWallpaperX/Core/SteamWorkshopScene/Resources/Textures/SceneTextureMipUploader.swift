@@ -145,12 +145,10 @@ nonisolated enum SceneTextureMipUploader {
         // Compiled mip chains already define the author's sampling product.
         // Match color uploads: retain all authored levels, including padded
         // bases above the loose-image normalization limit.
-        guard let source = images.first,
-              images.count > 1
-                || (source.width <= maximumDimension && source.height <= maximumDimension)
+        // Preserve non-square data maps within the same decoded pixel budget.
+        guard let first = images.first,
+              images.count > 1 || Double(first.width) * Double(first.height) <= Double(maximumDimension) * Double(maximumDimension)
         else { return nil }
-        let selectedImages = images
-        guard let first = selectedImages.first else { return nil }
         guard SceneImageTextureUploader.supports2DExtent(width: first.width, height: first.height) else {
             return .decodeFailed("embedded data mip extent exceeds Metal 2D limits")
         }
@@ -158,12 +156,12 @@ nonisolated enum SceneTextureMipUploader {
             pixelFormat: .rgba8Unorm,
             width: first.width,
             height: first.height,
-            levelCount: selectedImages.count
+            levelCount: images.count
         )
         guard let texture = device.makeSceneTexture(descriptor: descriptor) else {
             return .textureAllocationFailed(width: first.width, height: first.height)
         }
-        for (level, image) in selectedImages.enumerated() {
+        for (level, image) in images.enumerated() {
             guard let data = SceneImageTextureUploader.rgbaData(
                 image: image,
                 width: image.width,

@@ -26,12 +26,12 @@ nonisolated extension SceneResolvedMaterialTextureResolver {
         switch resource.publication.candidate.content {
         case .scalarRedUnorm, .scalarRedFloat16:
             guard let channelUse,
-                  [.redOnly, .wholeVector].contains(channelUse),
+                  [.redOnly, .wholeVector, .resolutionOnly].contains(channelUse),
                   activeSampler?.mode == .regular else { return nil }
             return .preservedChannels
         case .redGreenUnorm, .redGreenFloat16:
             guard let channelUse,
-                  [.redOnly, .greenOnly, .redGreenOnly, .wholeVector]
+                  [.redOnly, .greenOnly, .redGreenOnly, .wholeVector, .resolutionOnly]
                     .contains(channelUse),
                   activeSampler?.mode == .regular else { return nil }
             return .preservedChannels

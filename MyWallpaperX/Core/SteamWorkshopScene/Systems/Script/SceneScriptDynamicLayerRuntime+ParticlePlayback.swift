@@ -12,57 +12,38 @@ nonisolated extension SceneScriptDynamicLayerRuntime {
             return layerPlan
         }
         var plan = layerPlan
-        var commandOwners: [SceneDynamicTarget: (budget: Int, unavailable: Bool)] = [:]
+        var unavailable: [SceneDynamicTarget: Bool] = [:]
         var ownerOrder: [SceneDynamicTarget] = []
         var commands: [(SceneDynamicTarget, SceneScriptParticlePlaybackCommand)] = []
         var exceedsCommandBudget = false
+        // Each host bounds its own writes. An animated skeleton or material
+        // update consumes no entries in the particle playback journal.
         for effect in effects[first...] where !effect.particlePlaybackCommands.isEmpty {
-            if commandOwners[effect.ownerTarget] == nil {
-                commandOwners[effect.ownerTarget] = (0, false)
-                ownerOrder.append(effect.ownerTarget)
+            let owner = effect.ownerTarget
+            if unavailable[owner] == nil {
+                unavailable[owner] = false
+                ownerOrder.append(owner)
             }
-            if !exceedsCommandBudget {
-                if effect.particlePlaybackCommands.count > 64 - commands.count {
-                    exceedsCommandBudget = true
-                } else {
-                    for command in effect.particlePlaybackCommands { commands.append((effect.ownerTarget, command)) }
+            guard !exceedsCommandBudget, effect.particlePlaybackCommands.count <= 64 - commands.count else {
+                exceedsCommandBudget = true
+                continue
+            }
+            for command in effect.particlePlaybackCommands {
+                commands.append((owner, command))
+                let current = particlePlayback[command.layerID] ?? .init()
+                guard let observation = observations[command.layerID],
+                      !plan.destroyedAuthoredLayerIDs.contains(command.layerID),
+                      observation.intent == current.intent, observation.revision == current.revision else {
+                    unavailable[owner] = true
+                    continue
                 }
             }
         }
         var failures: [SceneScriptLayerMutationOwnerFailure] = []
-        if exceedsCommandBudget {
-            failures = ownerOrder.map { .init(ownerTarget: $0,
-                failure: .mutationOverflow("particle playback command budget exceeded")) }
-        } else {
-            // Other callbacks for the same owner count even without a particle command.
-            for effect in effects {
-                guard let index = commandOwners.index(forKey: effect.ownerTarget) else { continue }
-                commandOwners.values[index].budget += effect.particlePlaybackCommands.count
-                    + effect.layerMutations.count + effect.animationMutations.count + effect.materialFunctionMutations.count
-                    + effect.mediaPlaybackCommands.count + effect.textureAnimationCommands.count + effect.puppetBoneMutations.count
-                    + effect.puppetAnimationCommands.count + effect.puppetAnimationCallbackRegistrations
-            }
-            for (target, command) in commands {
-                let index = commandOwners.index(forKey: target)!
-                let owner = commandOwners.values[index]
-                guard owner.budget <= 256, !owner.unavailable else { continue }
-                if let observation = observations[command.layerID],
-                   !plan.destroyedAuthoredLayerIDs.contains(command.layerID) {
-                    let current = particlePlayback[command.layerID] ?? .init()
-                    if observation.intent == current.intent && observation.revision == current.revision { continue }
-                }
-                commandOwners.values[index].unavailable = true
-            }
-            for target in ownerOrder {
-                let owner = commandOwners[target]!
-                if owner.budget > 256 {
-                    failures.append(.init(ownerTarget: target,
-                        failure: .mutationOverflow("particle playback command budget exceeded")))
-                } else if owner.unavailable {
-                    failures.append(.init(ownerTarget: target,
-                        failure: .invalidArgument("particle playback observation unavailable")))
-                }
-            }
+        for owner in ownerOrder where exceedsCommandBudget || unavailable[owner] == true {
+            failures.append(.init(ownerTarget: owner, failure: exceedsCommandBudget
+                ? .mutationOverflow("particle playback command budget exceeded")
+                : .invalidArgument("particle playback observation unavailable")))
         }
         if failures.isEmpty {
             commands.sort { left, right in

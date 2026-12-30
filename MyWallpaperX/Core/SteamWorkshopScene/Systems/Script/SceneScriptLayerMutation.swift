@@ -7,19 +7,58 @@ nonisolated struct SceneScriptModelGeometry: Equatable, Sendable {
     }
 
     let identity: UInt64
+    let vertexStride: Int
+    let materialIndex: Int
     var vertices: Stream?
     var indices: Stream?
 
-    init(identity: UInt64, vertices: Stream? = nil, indices: Stream? = nil) {
+    init(identity: UInt64, vertexStride: Int = 28, materialIndex: Int = 0, vertices: Stream? = nil, indices: Stream? = nil) {
         self.identity = identity
+        self.vertexStride = vertexStride
+        self.materialIndex = materialIndex
         self.vertices = vertices
         self.indices = indices
     }
 
     func merging(with newer: Self?) -> Self {
         guard let newer else { return self }
-        return Self(identity: identity, vertices: newer.vertices ?? vertices,
+        return Self(identity: identity, vertexStride: vertexStride, materialIndex: materialIndex, vertices: newer.vertices ?? vertices,
                     indices: newer.indices ?? indices)
+    }
+}
+
+nonisolated extension SceneScriptModelGeometry {
+    init(copying streams: MWXSceneQuickJSModelStreams) {
+        self.init(identity: streams.identity, vertexStride: Int(streams.vertex_stride),
+            materialIndex: Int(streams.material_index),
+            vertices: streams.vertices.map { .init(revision: streams.vertex_revision,
+                bytes: Data(bytes: $0, count: streams.vertex_bytes)) },
+            indices: streams.indices.map { .init(revision: streams.index_revision,
+                bytes: Data(bytes: $0, count: streams.index_bytes)) })
+    }
+}
+
+extension MWXSceneQuickJSParticleValues: Equatable {
+    nonisolated public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.alpha == rhs.alpha && lhs.rate == rhs.rate && lhs.count == rhs.count &&
+        lhs.size == rhs.size && lhs.speed == rhs.speed && lhs.lifetime == rhs.lifetime &&
+        lhs.brightness == rhs.brightness && lhs.colorn == rhs.colorn &&
+        (0..<8).allSatisfy { lhs[point: $0] == rhs[point: $0] }
+    }
+
+    nonisolated subscript(point index: Int) -> SIMD3<Double> {
+        get {
+            withUnsafeBytes(of: points) { bytes in
+                let p = bytes.bindMemory(to: Double.self)
+                return .init(p[3 * index], p[3 * index + 1], p[3 * index + 2])
+            }
+        }
+        set {
+            withUnsafeMutableBytes(of: &points) { bytes in
+                let p = bytes.bindMemory(to: Double.self)
+                for axis in 0..<3 { p[3 * index + axis] = newValue[axis] }
+            }
+        }
     }
 }
 
@@ -66,15 +105,22 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
             MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_POINT_SIZE.rawValue
         ))
         static let created = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_CREATED.rawValue))
+        static let effectProperty = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_EFFECT_PROPERTY.rawValue))
         static let effectVisibility = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_EFFECT_VISIBILITY.rawValue))
 
         static let perspective = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PERSPECTIVE.rawValue))
 
+        static let particlePoints = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_POINTS.rawValue))
+        static func point(_ index: Int) -> Self { Self(rawValue: 1 << (24 + index)) }
         static let particleAlpha = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_ALPHA.rawValue))
         static let particleRate = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_RATE.rawValue))
         static let particleCount = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_COUNT.rawValue))
         static let particleSize = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_SIZE.rawValue))
-        static let particleInstance: Self = [.particleAlpha, .particleRate, .particleCount, .particleSize]
+        static let particleSpeed = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_SPEED.rawValue))
+        static let particleLifetime = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_LIFETIME.rawValue))
+        static let particleBrightness = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_BRIGHTNESS.rawValue))
+        static let particleColorn = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_COLORN.rawValue))
+        static let particleInstance = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_INSTANCE.rawValue))
 
         static let imageAlignment = Self(rawValue: UInt32(
             MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_IMAGE_ALIGNMENT.rawValue
@@ -83,7 +129,7 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
         static let volume = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_VOLUME.rawValue))
 
         static let authoredFields: Self = [
-            .origin, .scale, .angles, .visibility, .solid, .text, .font, .pointSize, .alpha, .color, .effectVisibility, .particleInstance, .perspective, .volume, .imageAlignment,
+            .origin, .scale, .angles, .visibility, .solid, .text, .font, .pointSize, .alpha, .color, .effectVisibility, .effectProperty, .particleInstance, .perspective, .volume, .imageAlignment,
         ]
         static let alpha = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_ALPHA.rawValue))
         static let color = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_COLOR.rawValue))
@@ -101,10 +147,7 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
     let imageAlignment: String?
     let size: SIMD2<Double>?
     let alpha: Double
-    let particleAlpha: Double
-    let particleRate: Double
-    let particleCount: Double
-    let particleSize: Double
+    let particle: MWXSceneQuickJSParticleValues
     let volume: Double
     let origin: SIMD3<Double>
     let scale: SIMD3<Double>
@@ -115,6 +158,11 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
     let font: String
     let assetPath: String?
     let ownerTarget: SceneDynamicTarget?
+    nonisolated struct EffectProperty: Hashable, Sendable {
+        let index: Int
+        let name: String
+    }
+    let effectProperties: [EffectProperty: Double]
     let effectVisibilities: [Int: Bool]
     /// Identity of an admitted wrapper in the domain's prepared catalog.
     /// Zero denotes the existing literal-String dynamic layer path.
@@ -146,11 +194,10 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
         assetPath: String?,
         ownerTarget: SceneDynamicTarget? = nil,
         effectVisibilities: [Int: Bool] = [:],
+        effectProperties: [EffectProperty: Double] = [:],
         solid: Bool = true,
-        particleAlpha: Double = 1,
-        particleRate: Double = 1,
-        particleCount: Double = 1,
-        particleSize: Double = 1,
+        particle: MWXSceneQuickJSParticleValues = .init(
+            alpha: 1, rate: 1, count: 1, size: 1, speed: 1, lifetime: 1, brightness: 1, colorn: (1, 1, 1), points: MWXSceneQuickJSParticleValues().points),
         volume: Double = 0,
         perspective: Bool? = nil,
         imageAlignment: String? = nil,
@@ -169,10 +216,7 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
         self.size = size
         self.visible = visible
         self.alpha = alpha
-        self.particleAlpha = particleAlpha
-        self.particleRate = particleRate
-        self.particleCount = particleCount
-        self.particleSize = particleSize
+        self.particle = particle
         self.volume = volume
         self.origin = origin
         self.scale = scale
@@ -184,6 +228,7 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
         self.assetPath = assetPath
         self.ownerTarget = ownerTarget
         self.effectVisibilities = effectVisibilities
+        self.effectProperties = effectProperties
         self.textTemplateIdentity = textTemplateIdentity
         self.modelGeometry = modelGeometry
     }
@@ -194,9 +239,9 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
             layerID: layerID, orderIndex: orderIndex, visible: visible,
             alpha: alpha, origin: origin, scale: scale, angles: angles,
             color: color, pointSize: pointSize, text: text, font: font,
-            assetPath: assetPath, ownerTarget: target, effectVisibilities: effectVisibilities, solid: solid,
-            particleAlpha: particleAlpha, particleRate: particleRate, particleCount: particleCount,
-            particleSize: particleSize,
+            assetPath: assetPath, ownerTarget: target, effectVisibilities: effectVisibilities,
+            effectProperties: effectProperties, solid: solid,
+            particle: particle,
             volume: volume, perspective: perspective, imageAlignment: imageAlignment, size: size, textTemplateIdentity: textTemplateIdentity, modelGeometry: modelGeometry
         )
     }
@@ -207,9 +252,9 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
             layerID: layerID, orderIndex: orderIndex, visible: visible,
             alpha: alpha, origin: origin, scale: scale, angles: angles,
             color: color, pointSize: pointSize, text: text, font: font,
-            assetPath: resolved, ownerTarget: ownerTarget, effectVisibilities: effectVisibilities, solid: solid,
-            particleAlpha: particleAlpha, particleRate: particleRate, particleCount: particleCount,
-            particleSize: particleSize,
+            assetPath: resolved, ownerTarget: ownerTarget, effectVisibilities: effectVisibilities,
+            effectProperties: effectProperties, solid: solid,
+            particle: particle,
             volume: volume, perspective: perspective, imageAlignment: imageAlignment, size: size, textTemplateIdentity: textTemplateIdentity, modelGeometry: modelGeometry
         )
     }
@@ -221,9 +266,9 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
             alpha: alpha, origin: origin, scale: scale, angles: angles,
             color: color, pointSize: pointSize, text: text, font: font,
             assetPath: assetPath, ownerTarget: ownerTarget,
-            effectVisibilities: selected.contains(.effectVisibility) ? effectVisibilities : [:], solid: solid,
-            particleAlpha: particleAlpha, particleRate: particleRate, particleCount: particleCount,
-            particleSize: particleSize,
+            effectVisibilities: selected.contains(.effectVisibility) ? effectVisibilities : [:],
+            effectProperties: selected.contains(.effectProperty) ? effectProperties : [:], solid: solid,
+            particle: particle,
             volume: volume, perspective: perspective, imageAlignment: imageAlignment, size: size, textTemplateIdentity: textTemplateIdentity, modelGeometry: modelGeometry
         )
     }
@@ -271,6 +316,20 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
             return selected
         }
         let mergedFields = fields.union(newer.fields)
+        var mergedParticle = particle
+        if !newer.fields.intersection(.particleInstance).isEmpty {
+            if newer.fields.contains(.particleAlpha) { mergedParticle.alpha = newer.particle.alpha }
+            if newer.fields.contains(.particleRate) { mergedParticle.rate = newer.particle.rate }
+            if newer.fields.contains(.particleCount) { mergedParticle.count = newer.particle.count }
+            if newer.fields.contains(.particleSize) { mergedParticle.size = newer.particle.size }
+            if newer.fields.contains(.particleSpeed) { mergedParticle.speed = newer.particle.speed }
+            if newer.fields.contains(.particleLifetime) { mergedParticle.lifetime = newer.particle.lifetime }
+            if newer.fields.contains(.particleBrightness) { mergedParticle.brightness = newer.particle.brightness }
+            if newer.fields.contains(.particleColorn) { mergedParticle.colorn = newer.particle.colorn }
+            for index in 0..<8 where newer.fields.contains(.point(index)) {
+                mergedParticle[point: index] = newer.particle[point: index]
+            }
+        }
         return .init(
             kind: .upsert,
             isDynamic: false,
@@ -289,11 +348,9 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
             assetPath: newer.assetPath ?? assetPath,
             ownerTarget: newer.ownerTarget ?? ownerTarget,
             effectVisibilities: effectVisibilities.merging(newer.effectVisibilities) { _, new in new },
+            effectProperties: effectProperties.merging(newer.effectProperties) { _, new in new },
             solid: newer.fields.contains(.solid) ? newer.solid : solid,
-            particleAlpha: newer.fields.contains(.particleAlpha) ? newer.particleAlpha : particleAlpha,
-            particleRate: newer.fields.contains(.particleRate) ? newer.particleRate : particleRate,
-            particleCount: newer.fields.contains(.particleCount) ? newer.particleCount : particleCount,
-            particleSize: newer.fields.contains(.particleSize) ? newer.particleSize : particleSize,
+            particle: mergedParticle,
             volume: newer.fields.contains(.volume) ? newer.volume : volume,
             perspective: newer.fields.contains(.perspective) ? newer.perspective : perspective,
             imageAlignment: newer.fields.contains(.imageAlignment) ? newer.imageAlignment : imageAlignment,

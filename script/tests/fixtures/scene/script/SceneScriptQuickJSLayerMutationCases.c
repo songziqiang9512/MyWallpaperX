@@ -68,6 +68,14 @@ static void model_data_contract_cases(MWXSceneScriptQuickJSFixture *fixture) {
         "if(thisScene.createModelData({shapes:[{...shape,material:'materials/missing.json'}]})!==null"
         "||thisScene.createModelData({shapes:[{...shape,indexBuffer:new Uint16Array([8,1,2])}]})!==null)"
         "throw new Error('invalid model admitted');"
+        "const uv=[IModelData.POSITION,IModelData.NORMAL,IModelData.UV];"
+        "for(const attrs of [uv,[...uv,IModelData.COLOR]]){"
+        "const data=new Float32Array(attrs.length===3?24:36);"
+        "const make=(vertexBuffer,vertexFormat)=>thisScene.createModelData({shapes:[{"
+        "material:renamed,vertexFormat,vertexBuffer,isVertexBufferDynamic:true}]});"
+        "const triangles=make(data,attrs);if(!triangles||make(data.slice(1),attrs)||"
+        "make(data,[uv[0],uv[2],uv[1]]))throw new Error('triangle layout');"
+        "triangles.applyData({vertexBuffer:data});thisScene.destroyModelData(triangles);}"
         "mesh=thisScene.createModelData({shapes:[shape]});"
         "scratch=thisScene.createModelData({shapes:[shape]});"
         "first=thisScene.createLayer({model:mesh});second=thisScene.createLayer(mesh);"
@@ -466,7 +474,7 @@ static void layer_color_contract_cases(MWXSceneScriptQuickJSFixture *fixture) {
     const double baseline[3] = {-4, 255, DBL_MAX}, final[3] = {255, -2, DBL_MAX};
     fixture->failures += mwx_fixture_check(mwx_scene_quickjs_owner_add_authored_layer_mutation_baseline(
         owner, 940, 17, MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_COLOR,
-        zero, one, zero, 1, 1, 0, 0, "", 0, "", 0, 1, 1, 1, 1, 1, 0, 32, baseline, 0, NULL,
+        zero, one, zero, 1, 1, 0, 0, "", 0, "", 0, 1, (MWXSceneQuickJSParticleValues){1, 1, 1, 1, 1, 1, 1, {1,1,1}}, 0, 32, baseline, 0, NULL,
         fixture->diagnostic, sizeof(fixture->diagnostic)) == MWX_SCENE_QUICKJS_OK,
         "finite raw authored read baseline accepted", fixture->diagnostic);
     fixture->failures += mwx_fixture_update_string(owner, 940, "write", MWX_SCENE_QUICKJS_OK,

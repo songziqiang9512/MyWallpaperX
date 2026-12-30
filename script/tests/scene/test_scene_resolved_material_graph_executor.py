@@ -14,7 +14,7 @@ import tempfile
 import unittest
 
 from script.tests.support.scene_framebuffer_source_test_support import (
-    framebuffer_source_material_declarations,
+    framebuffer_source_material_declarations, scene_quad_vertex_declaration,
 )
 from script.tests.support.scene_harness_io import separate_graph_debug_output
 
@@ -155,7 +155,7 @@ DEPENDENCY_MODEL = (DEPENDENCY_ROOT / "SceneDependencyRenderPlan.swift").read_te
 DEPENDENCY_MODEL += (DEPENDENCY_ROOT / "SceneDependencyRenderPlan+StaticModel.swift").read_text().split(
     "extension SceneDependencyRenderPlan {", 1)[0]
 SUPPORT = (
-    PUBLICATION_FIXTURE["SUPPORT"]
+    PUBLICATION_FIXTURE["SUPPORT"] + "\n" + scene_quad_vertex_declaration() + "\n"
     + (FIXTURE_ROOT / "scene/graph/SceneGraphExecutorRuntimeSupport.swift").read_text(encoding="utf-8").replace(
         "/* SOURCE_MATERIAL_DECLARATIONS */", framebuffer_source_material_declarations()
     ).replace("/* DEPENDENCY_PLAN_MODEL */", DEPENDENCY_MODEL)

@@ -496,7 +496,13 @@ nonisolated struct SceneAuthoredShaderProgram: Codable {
     }
 
     nonisolated enum VertexPositionInput: String, Codable, Hashable, Sendable {
-        case clipSpace, targetPixels
+        case clipSpace, targetPixels, puppetAtlas, puppetLayer
+
+        case skinnedAtlas, skinnedLayer
+
+        var usesMesh: Bool { self == .puppetAtlas || self == .puppetLayer || readsBones }
+        var readsBones: Bool { self == .skinnedAtlas || self == .skinnedLayer }
+        var buildsLayer: Bool { self == .puppetLayer || self == .skinnedLayer }
     }
 
     static let sourceRasterProjectionUniformName = "mwxSourceRasterProjection"
@@ -515,6 +521,8 @@ nonisolated struct SceneAuthoredShaderProgram: Codable {
             /// Active sample results observe a nonempty subset of red/green,
             /// with the aggregate use requiring both stored components.
             case redGreenOnly
+            /// Only the texture dimensions are consumed. No stored channel is read.
+            case resolutionOnly
             /// Every active sample observes only red and alpha (`.ra` / `.xw`),
             /// a premultiplied scalar intensity such as an X-Ray sprite.
             case redAlphaOnly

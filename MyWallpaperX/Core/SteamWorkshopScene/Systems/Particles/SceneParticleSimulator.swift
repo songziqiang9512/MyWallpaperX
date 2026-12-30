@@ -845,29 +845,37 @@ nonisolated final class SceneParticleSimulator: @unchecked Sendable {
         audioInput = context.audio
         activeWorldSpaceFrame = context.worldFrame ?? worldSpaceFrame
         controlPointFrame = context.controlPointFrame
-        guard let emitter = definition.emitters.first,
-              let frame = definition.emitterControlPointFrame(
-                for: emitter, instanceOverride: activeInstanceOverride,
-                dynamicControlPoints: dynamicControlPoints,
-                dynamicControlPointAngles: dynamicControlPointAngles,
-                controlPointsByID: controlPointsByID,
-                controlPointSourcesAreValid: controlPointSourcesAreValid,
-                preparedOrigin: emitterSpawnPlans[0].origin, controlPointFrame: controlPointFrame,
-                worldSpaceFrame: activeWorldSpaceFrame) else {
-            throw SceneParticleEmissionFailure.unavailable
-        }
         if explicitBirthEventStart == nil { explicitBirthEventStart = birthEvents.count }
         let rate = max(0, overrideScalar(activeInstanceOverride?.rate))
-        for _ in 0..<count {
-            try chargeWork(1 + 8 + initializerWork)
-            guard let particle = makeParticle(emitter, spawnPlan: emitterSpawnPlans[0], frame: frame,
-                sceneTime: context.sceneTime, rate: rate, strict: true) else {
+        // A burst has one total count. Rotate its remainder across emitters
+        // using the birth ID and resolve each participating control frame once.
+        let emitterCount = emitterSpawnPlans.count
+        guard emitterCount > 0 else { throw SceneParticleEmissionFailure.unavailable }
+        let start = Int(nextParticleID % UInt64(emitterCount))
+        for offset in 0..<min(count, emitterCount) {
+            let index = (start + offset) % emitterCount
+            let emitter = definition.emitters[index]
+            guard let frame = definition.emitterControlPointFrame(
+                    for: emitter, instanceOverride: activeInstanceOverride,
+                    dynamicControlPoints: dynamicControlPoints,
+                    dynamicControlPointAngles: dynamicControlPointAngles,
+                    controlPointsByID: controlPointsByID,
+                    controlPointSourcesAreValid: controlPointSourcesAreValid,
+                    preparedOrigin: emitterSpawnPlans[index].origin, controlPointFrame: controlPointFrame,
+                    worldSpaceFrame: activeWorldSpaceFrame) else {
                 throw SceneParticleEmissionFailure.unavailable
             }
-            appendBirth(particle)
+            for _ in stride(from: offset, to: count, by: emitterCount) {
+                try chargeWork(1 + 8 + initializerWork)
+                guard let particle = makeParticle(emitter, spawnPlan: emitterSpawnPlans[index], frame: frame,
+                    sceneTime: context.sceneTime, rate: rate, strict: true) else {
+                    throw SceneParticleEmissionFailure.unavailable
+                }
+                appendBirth(particle)
 #if DEBUG
-            componentObservation?.record("emitter", 0, "accepted-birth", reason: "explicit-birth-appended", time: simulationTime, particleID: particle.id)
+                componentObservation?.record("emitter", index, "accepted-birth", reason: "explicit-birth-appended", time: simulationTime, particleID: particle.id)
 #endif
+            }
         }
     }
 

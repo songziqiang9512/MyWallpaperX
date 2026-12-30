@@ -234,7 +234,7 @@ static MWXSceneQuickJSResult refresh_inputs(
     item->inputs_available = false;
     if (input == NULL) return MWX_SCENE_QUICKJS_OK;
     if (length > MWX_SCENE_QUICKJS_MAX_LAYER_TEXT || memchr(input, 0, length) ||
-        properties_length > MWX_SCENE_QUICKJS_MAX_OWNER_SOURCE_BYTES ||
+        properties_length > 256u * 1024u ||
         (properties == NULL && properties_length != 0) ||
         (properties && memchr(properties, 0, properties_length))) return MWX_SCENE_QUICKJS_INVALID_ARGUMENT;
     if (item->current_input && item->input_length == length && item->properties_length == properties_length &&

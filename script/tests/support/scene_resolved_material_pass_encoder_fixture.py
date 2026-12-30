@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from script.tests.support.scene_framebuffer_source_test_support import scene_quad_vertex_declaration
+
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 SCENE_ROOT = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
 
@@ -38,7 +40,7 @@ SWIFT_SOURCES = [
     REPOSITORY_ROOT / "script/tests/fixtures/scene/material/SceneMaterialPipelinePreparation.swift",
 ]
 
-SUPPORT = r'''
+SUPPORT = scene_quad_vertex_declaration() + r'''
 import Foundation
 import Metal
 

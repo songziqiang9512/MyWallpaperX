@@ -56,6 +56,14 @@ def _declaration(source: str, name: str, *, marker: str | None = None) -> str:
     raise AssertionError(f"unclosed production declaration: {name}")
 
 
+def scene_quad_vertex_declaration() -> str:
+    pipeline = SOURCE.parents[1] / "Metal/SceneMetalPipeline.swift"
+    evaluator = SOURCE.parents[2] / "Systems/Puppet/ScenePuppetAnimationEvaluator.swift"
+    bind = _declaration(evaluator.read_text(), "PreparedVertex", marker="    nonisolated struct PreparedVertex {")
+    quad = _declaration(pipeline.read_text(), "SceneQuadVertex", marker="struct SceneQuadVertex {")
+    return f"{quad}\nenum ScenePuppetAnimationEvaluator {{\n{bind}\n}}"
+
+
 def framebuffer_source_material_declarations() -> str:
     source = SOURCE.read_text()
     return "\n\n".join(_declaration(source, name, marker=f"    nonisolated struct {name} {{") for name in (

@@ -104,14 +104,15 @@ nonisolated struct SceneBaseImageTextureSnapshot {
         }
     }
 
-    func replacingLayerSources(_ sources: [Int: SceneLayerSourcePublication]) -> Self {
+    func replacingLayerSources(_ sources: [Int: SceneLayerSourcePublication], rasterizedMeshes: [Int] = []) -> Self {
         guard !sources.isEmpty else { return self }
         var result = self
         for (id, source) in sources {
             result.textures[id] = source.texture
-            result.geometryProducts[id] = nil
             result.spriteFrames[id] = nil
         }
+        // Layer-space material outputs already include the author’s mesh.
+        for id in rasterizedMeshes { result.geometryProducts[id] = nil }
         result.installLayerSources(sources)
         result.reconcileVideoReadiness()
         return result

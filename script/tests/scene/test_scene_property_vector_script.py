@@ -696,6 +696,7 @@ class ScenePropertyVectorScriptTests(unittest.TestCase):
         self.assertTrue(value["audioScaleDemand"])
         self.assertEqual(value["audioScaleValue"], [2.25, 2.25, 2.25])
         self.assertEqual(value["audioScaleFailures"], 0)
+        self.assertEqual(value["sharedMeter"], [0.5, 0, 0])
 
     def test_all_particle_scalar_scripts_parse_and_publish_typed_values(self) -> None:
         value = self.result()

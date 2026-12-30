@@ -26,7 +26,7 @@ nonisolated extension SceneResolvedMaterialGraphExecutor {
         material: SceneResolvedMaterialExecutionCapabilityCatalog.MaterialCapability,
         target: MTLTexture,
         descriptor: State.ResourceDescriptor?,
-        partialCoverage: Bool = false
+        preserveTarget: Bool, partialCoverage: Bool = false
     ) -> Result<SceneResolvedMaterialPassEncoder.PreparedPass,
         SceneResolvedMaterialPassEncoder.PreparationFailure>? {
         let matches = switch (material.targetFormat, descriptor?.format) {
@@ -51,7 +51,7 @@ nonisolated extension SceneResolvedMaterialGraphExecutor {
             program: program,
             target: target,
             attachmentStorage: material.attachmentStorage,
-            partialCoverage: partialCoverage
+            partialCoverage: partialCoverage, preserveTarget: preserveTarget
         )
     }
 }

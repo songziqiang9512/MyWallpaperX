@@ -22,6 +22,7 @@ final class ScenePreparedDeviceResourcesTask {
 
     private let condition = NSCondition()
     private let descriptor: SceneRenderDescriptor
+    private let hasScriptLayerAccess: Bool
     private let shadowsEnabled: Bool
     private let pointVolumeQuality: SceneVolumeLightingQuality
     private let modelReflectionsEnabled: Bool
@@ -39,13 +40,15 @@ final class ScenePreparedDeviceResourcesTask {
     private let textureDecodeCacheBudget: SceneTextureDecodeCacheBudget
     private let externalCancellationCheck: () throws -> Void
     private var result: Result<ScenePreparedDeviceResources, Error>?
-    private var geometryResult: Result<[Int: [Float]], Error>?
+    typealias ImageGeometry = (sizes: [Int: [Float]], boneCounts: [Int: Int])
+    private var geometryResult: Result<ImageGeometry, Error>?
     private var cancellationRequested = false
     private var resourcePlanningResult: Planning?
     private var preparedStaticModels: [String: SceneMdlStaticModel.PreparedSource]
 
     init(
         descriptor: SceneRenderDescriptor,
+        hasScriptLayerAccess: Bool,
         shadowsEnabled: Bool,
         pointVolumeQuality: SceneVolumeLightingQuality,
         modelReflectionsEnabled: Bool,
@@ -67,6 +70,7 @@ final class ScenePreparedDeviceResourcesTask {
         cancellationCheck: @escaping () throws -> Void
     ) {
         self.descriptor = descriptor
+        self.hasScriptLayerAccess = hasScriptLayerAccess
         self.shadowsEnabled = shadowsEnabled
         self.pointVolumeQuality = pointVolumeQuality
         self.modelReflectionsEnabled = modelReflectionsEnabled
@@ -143,7 +147,7 @@ final class ScenePreparedDeviceResourcesTask {
                 }
                 let spriteTextureLoader = SceneMultiImageSpriteTextureLoader()
                 let baseImages = try ScenePreparedBaseImageResources.prepare(
-                    descriptor: descriptor,
+                    descriptor: descriptor, hasScriptLayerAccess: hasScriptLayerAccess,
                     resourceView: resourceView,
                     device: device,
                     spriteTextureLoader: spriteTextureLoader,
@@ -155,9 +159,9 @@ final class ScenePreparedDeviceResourcesTask {
                     imageGeometryModels: imageGeometryModels,
                     ordinaryColorMipLongEdge: ordinaryColorMipLongEdge,
                     automaticMipDensity: automaticMipDensity,
-                    geometryPrepared: { geometry in
+                    geometryPrepared: { sizes, counts in
                         condition.lock()
-                        geometryResult = .success(geometry)
+                        geometryResult = .success((sizes, counts))
                         condition.broadcast()
                         condition.unlock()
                     },
@@ -196,7 +200,7 @@ final class ScenePreparedDeviceResourcesTask {
             condition.lock()
             result = prepared
             if geometryResult == nil {
-                geometryResult = prepared.map { _ in [:] }
+                geometryResult = prepared.map { _ in ([:], [:]) }
             }
             condition.broadcast()
             condition.unlock()
@@ -225,7 +229,7 @@ final class ScenePreparedDeviceResourcesTask {
             scalablePlannedColorLayerIDs: planning!.scalablePlannedColorLayerIDs)
     }
 
-    func preparedImageGeometry() throws -> [Int: [Float]] {
+    func preparedImageGeometry() throws -> ImageGeometry {
         condition.lock()
         while geometryResult == nil && !cancellationRequested { condition.wait() }
         let geometry = geometryResult

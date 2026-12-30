@@ -13,6 +13,8 @@ enum PuppetBoneFunction {
     PUPPET_BONE_GET_WORLD, PUPPET_BONE_GET_LOCAL,
     PUPPET_BONE_SET_WORLD, PUPPET_BONE_SET_LOCAL,
     PUPPET_BONE_GET_LOCAL_ORIGIN, PUPPET_BONE_SET_LOCAL_ORIGIN,
+    PUPPET_BONE_GET_ANGLES, PUPPET_BONE_SET_ANGLES,
+    PUPPET_ATTACHMENT_INDEX, PUPPET_ATTACHMENT_MATRIX,
     PUPPET_BONE_APPLY_IMPULSE,
 };
 
@@ -52,15 +54,84 @@ static bool read_mat4(JSContext *context, JSValueConst value, double output[16])
     return true;
 }
 
-static bool bone_handle_ready(MWXSceneQuickJSLayerAccessHandle *handle,
-                              MWXSceneQuickJSOwner **owner_out) {
-    if (handle == NULL || !handle->owner_target) return false;
-    MWXSceneQuickJSLayerRecord *record = mwx_scene_quickjs_layer_record_for_handle(handle, MWX_SCENE_QUICKJS_LAYER_OWNER_BOUND);
-    if (record == NULL) return false;
-    MWXSceneQuickJSOwner *owner = handle->domain->active_owner;
-    if (owner->puppet_bone_layer_id != record->layer_id) return false;
-    if (owner_out) *owner_out = owner;
-    return owner->puppet_bone_count > 0;
+typedef struct {
+    char *name;
+    double local[16];
+    size_t write;
+} RigJoint;
+
+struct MWXSceneQuickJSRig {
+    MWXSceneQuickJSRig *next;
+    int64_t layer;
+    uint32_t count, attachment_count;
+    RigJoint *attachments;
+    RigJoint joints[];
+};
+
+void mwx_scene_quickjs_free_rigs(MWXSceneQuickJSDomain *domain) {
+    while (domain->rigs) {
+        MWXSceneQuickJSRig *rig = domain->rigs;
+        domain->rigs = rig->next;
+        for (uint32_t i = 0; i < rig->count; ++i) free(rig->joints[i].name);
+        for (uint32_t i = 0; i < rig->attachment_count; ++i) free(rig->attachments[i].name);
+        free(rig->attachments);
+        free(rig);
+    }
+}
+
+MWXSceneQuickJSRig *mwx_scene_quickjs_rig(MWXSceneQuickJSDomain *domain, int64_t layer_id,
+    uint32_t count, const double *locals) {
+    MWXSceneQuickJSRig *rig = domain->rigs;
+    while (rig && rig->layer != layer_id) rig = rig->next;
+    if (!locals) return rig;
+    if (!count || count > MWX_SCENE_QUICKJS_MAX_PUPPET_BONES) return NULL;
+    if (!rig) {
+        rig = calloc(1, sizeof(*rig) + count * sizeof(RigJoint));
+        if (!rig) return NULL;
+        rig->count = count;
+        rig->layer = layer_id;
+        rig->next = domain->rigs;
+        domain->rigs = rig;
+    }
+    if (count != rig->count) return NULL;
+    for (uint32_t i = 0; i < count; ++i)
+        memcpy(rig->joints[i].local, locals + i * 16, 16 * sizeof(double));
+    return rig;
+}
+
+void mwx_scene_quickjs_rig_name(MWXSceneQuickJSRig *rig, uint32_t index, const char *name) {
+    if (index < rig->count && !rig->joints[index].name) rig->joints[index].name = strdup(name);
+}
+
+void mwx_scene_quickjs_rig_pose(MWXSceneQuickJSRig *rig, uint32_t count, const float *locals) {
+    if (count != rig->count) return;
+    for (uint32_t i = 0; i < count; ++i)
+        for (int k = 0; k < 16; ++k) rig->joints[i].local[k] = locals[16*i+k];
+}
+
+void mwx_scene_quickjs_rig_attachment(MWXSceneQuickJSRig *rig, const char *name, const float *matrix) {
+    uint32_t i = 0;
+    while (i < rig->attachment_count && strcmp(rig->attachments[i].name, name)) ++i;
+    if (i == rig->attachment_count) {
+        RigJoint *rows = realloc(rig->attachments, (i+1) * sizeof(RigJoint));
+        if (!rows) return;
+        rig->attachments = rows;
+        rows[i].name = strdup(name);
+        if (!rows[i].name) return;
+        ++rig->attachment_count;
+    }
+    for (int k = 0; k < 16; ++k) rig->attachments[i].local[k] = matrix[k];
+}
+
+static void set_angles(double *m, const double a[3]) {
+    double cx = cos(a[0]), sx = sin(a[0]), cy = cos(a[1]), sy = sin(a[1]), cz = cos(a[2]), sz = sin(a[2]);
+    const double basis[3][3] = {{cz*cy, sz*cy, -sy},
+        {cz*sy*sx-sz*cx, sz*sy*sx+cz*cx, cy*sx}, {cz*sy*cx+sz*sx, sz*sy*cx-cz*sx, cy*cx}};
+    for (int i = 0; i < 3; ++i) {
+        double *v = m + 4*i;
+        double scale = hypot(hypot(v[0], v[1]), v[2]);
+        for (int j = 0; j < 3; ++j) v[j] = basis[i][j] * scale;
+    }
 }
 
 // Column-major matrices at the VM boundary. Reject values that cannot reach
@@ -124,16 +195,37 @@ static JSValue puppet_bone_call(JSContext *context, JSValueConst this_value,
                                 void *opaque) {
     (void)this_value;
     MWXSceneQuickJSLayerAccessHandle *handle = opaque;
-    MWXSceneQuickJSOwner *owner = NULL;
-    if (!bone_handle_ready(handle, &owner))
+    MWXSceneQuickJSLayerRecord *record = mwx_scene_quickjs_layer_record_for_handle(handle, MWX_SCENE_QUICKJS_LAYER_OWNER_BOUND);
+    if (!record) return JS_ThrowTypeError(context, "Puppet bone handle is unavailable");
+    MWXSceneQuickJSOwner *owner = handle->domain->active_owner;
+    MWXSceneQuickJSRig *rig = handle->rig;
+    if (magic == PUPPET_ATTACHMENT_INDEX || magic == PUPPET_ATTACHMENT_MATRIX) {
+        if (!rig || argc != 1) return JS_ThrowTypeError(context, "attachment lookup expects one argument");
+        if (magic == PUPPET_ATTACHMENT_MATRIX) {
+            uint32_t i;
+            if (JS_ToUint32(context, &i, argv[0]) < 0) return JS_EXCEPTION;
+            return i < rig->attachment_count ? mwx_scene_quickjs_layer_make_mat4(context, handle->domain,
+                rig->attachments[i].local) : JS_NULL;
+        }
+        const char *name = JS_ToCString(context, argv[0]);
+        if (!name) return JS_EXCEPTION;
+        int index = -1;
+        for (uint32_t i = 0; i < rig->attachment_count; ++i)
+            if (!strcmp(name, rig->attachments[i].name)) { index = (int)i; break; }
+        JS_FreeCString(context, name);
+        return JS_NewInt32(context, index);
+    }
+    if (handle->owner_target) rig = NULL;
+    uint32_t count = rig ? rig->count : owner->puppet_bone_count;
+    if (!count || (!rig && owner->puppet_bone_layer_id != record->layer_id))
         return JS_ThrowTypeError(context, "Puppet bone handle is unavailable");
     if (magic == PUPPET_BONE_COUNT) {
         if (argc != 0) return JS_ThrowTypeError(context, "getBoneCount expects no arguments");
-        return JS_NewInt32(context, (int32_t)owner->puppet_bone_count);
+        return JS_NewInt32(context, (int32_t)count);
     }
     const bool lookup = magic == PUPPET_BONE_INDEX || magic == PUPPET_BONE_PARENT_INDEX;
     const bool setter = magic == PUPPET_BONE_SET_WORLD || magic == PUPPET_BONE_SET_LOCAL
-        || magic == PUPPET_BONE_SET_LOCAL_ORIGIN;
+        || magic == PUPPET_BONE_SET_LOCAL_ORIGIN || magic == PUPPET_BONE_SET_ANGLES;
     const bool impulse = magic == PUPPET_BONE_APPLY_IMPULSE;
     if (impulse ? (argc != 2 && argc != 3) : argc != (setter ? 2 : 1))
         return JS_ThrowTypeError(context, "invalid bone API argument count");
@@ -142,10 +234,11 @@ static JSValue puppet_bone_call(JSContext *context, JSValueConst this_value,
         size_t length = 0;
         const char *name = JS_ToCStringLen(context, &length, argv[0]);
         if (name == NULL) return JS_EXCEPTION;
-        for (uint32_t i = 0; i < owner->puppet_bone_count; ++i) {
-            if (length > 0 && owner->puppet_bone_names[i] != NULL &&
-                strlen(owner->puppet_bone_names[i]) == length &&
-                memcmp(owner->puppet_bone_names[i], name, length) == 0) {
+        for (uint32_t i = 0; i < count; ++i) {
+            const char *candidate = rig ? rig->joints[i].name : owner->puppet_bone_names[i];
+            if (length > 0 && candidate != NULL &&
+                strlen(candidate) == length &&
+                memcmp(candidate, name, length) == 0) {
                 bone_index = (int32_t)i; break;
             }
         }
@@ -153,7 +246,7 @@ static JSValue puppet_bone_call(JSContext *context, JSValueConst this_value,
     } else {
         double index;
         if (JS_ToFloat64(context, &index, argv[0]) < 0) return JS_EXCEPTION;
-        if (isfinite(index) && index >= 0 && index < owner->puppet_bone_count && floor(index) == index)
+        if (isfinite(index) && index >= 0 && index < count && floor(index) == index)
             bone_index = (int32_t)index;
     }
     if (lookup) return JS_NewInt32(context,
@@ -161,10 +254,22 @@ static JSValue puppet_bone_call(JSContext *context, JSValueConst this_value,
             ? owner->puppet_bone_parent[bone_index] : bone_index);
     if (bone_index < 0) return JS_ThrowRangeError(context, "bone index is out of range");
     uint32_t bone = (uint32_t)bone_index;
+    const double *local = rig ? rig->joints[bone].local : owner->puppet_bone_local[bone];
+    // Cross-layer setters compose within this journal. A discarded journal never changes the shared pose.
+    if (rig && rig->joints[bone].write < owner->puppet_bone_mutation_count) {
+        const MWXSceneQuickJSPuppetBoneMutation *last = &owner->puppet_bone_mutations[rig->joints[bone].write];
+        if (last->layer_id == rig->layer && last->bone_index == bone_index)
+            local = last->payload.matrix;
+    }
+    if (magic == PUPPET_BONE_GET_ANGLES) {
+        double angles[] = {atan2(local[6], local[10]), atan2(-local[2], hypot(local[0], local[1])),
+                           atan2(local[1], local[0])};
+        return mwx_scene_quickjs_layer_make_vec3(context, handle->domain, angles);
+    }
     if (impulse && owner->puppet_bone_impulse_unavailable[bone] != 0)
         return JS_ThrowTypeError(context, "bone physics impulse is unsupported for this bone");
     if (magic == PUPPET_BONE_GET_LOCAL_ORIGIN)
-        return mwx_scene_quickjs_layer_make_vec3(context, handle->domain, &owner->puppet_bone_local[bone][12]);
+        return mwx_scene_quickjs_layer_make_vec3(context, handle->domain, local + 12);
     if (magic == PUPPET_BONE_GET_WORLD && bone_index == owner->puppet_bone_query_world_anchor) {
         int32_t parent = owner->puppet_bone_parent[bone];
         const double *basis = parent < 0 ? owner->puppet_layer_to_world : owner->puppet_bone_world[parent];
@@ -176,7 +281,7 @@ static JSValue puppet_bone_call(JSContext *context, JSValueConst this_value,
     if (magic == PUPPET_BONE_GET_WORLD || magic == PUPPET_BONE_GET_LOCAL)
         return mwx_scene_quickjs_layer_make_mat4(context, handle->domain,
             magic == PUPPET_BONE_GET_WORLD
-                ? owner->puppet_bone_world[bone] : owner->puppet_bone_local[bone]);
+                ? owner->puppet_bone_world[bone] : local);
     double matrix[16];
     if (impulse) {
         if (!JS_IsObject(argv[1]) ||
@@ -190,18 +295,29 @@ static JSValue puppet_bone_call(JSContext *context, JSValueConst this_value,
             if (angular[0] != 0 || angular[1] != 0 || angular[2] != 0)
                 return JS_ThrowTypeError(context, "nonzero bone angular impulse is unsupported");
         }
-    } else if (magic == PUPPET_BONE_SET_LOCAL_ORIGIN) {
-        // Position-only writes retain the existing rotation, scale and affine
-        // basis, then use the same hierarchy validation and matrix journal.
-        memcpy(matrix, owner->puppet_bone_local[bone], sizeof(matrix));
-        if (!JS_IsObject(argv[1]) || !mwx_scene_quickjs_layer_read_vec3(context, argv[1], &matrix[12], NULL))
-            return JS_ThrowTypeError(context, "bone origin expects finite Vec3");
+    } else if (magic == PUPPET_BONE_SET_LOCAL_ORIGIN || magic == PUPPET_BONE_SET_ANGLES) {
+        double value[3];
+        memcpy(matrix, local, sizeof(matrix));
+        if (!JS_IsObject(argv[1]) || !mwx_scene_quickjs_layer_read_vec3(context, argv[1], value, NULL))
+            return JS_ThrowTypeError(context, "bone component expects finite Vec3");
+        if (magic == PUPPET_BONE_SET_ANGLES) set_angles(matrix, value);
+        else memcpy(matrix + 12, value, sizeof(value));
     } else if (!read_mat4(context, argv[1], matrix)) {
         return JS_ThrowTypeError(context, "bone transform expects Mat4");
     }
     if (owner->puppet_bone_mutation_count >= MWX_SCENE_QUICKJS_MAX_PUPPET_BONE_MUTATIONS)
         return JS_ThrowInternalError(context, "Puppet bone mutation buffer exceeded");
-    if (!impulse) {
+    if (owner->puppet_bone_mutation_count == owner->puppet_bone_mutation_capacity) {
+        size_t capacity = owner->puppet_bone_mutation_capacity ? 2 * owner->puppet_bone_mutation_capacity : 16;
+        void *entries = realloc(owner->puppet_bone_mutations, capacity * sizeof(MWXSceneQuickJSPuppetBoneMutation));
+        if (!entries) return JS_ThrowOutOfMemory(context);
+        owner->puppet_bone_mutations = entries;
+        owner->puppet_bone_mutation_capacity = capacity;
+    }
+    if (rig) {
+        if (!puppet_matrix_finite(matrix)) return JS_ThrowRangeError(context, "Puppet pose is out of range");
+        rig->joints[bone].write = owner->puppet_bone_mutation_count;
+    } else if (!impulse) {
         double render_local[MWX_SCENE_QUICKJS_MAX_PUPPET_BONES][16];
         double world[MWX_SCENE_QUICKJS_MAX_PUPPET_BONES][16];
         memcpy(render_local, owner->puppet_bone_render_local,
@@ -227,7 +343,7 @@ static JSValue puppet_bone_call(JSContext *context, JSValueConst this_value,
     }
     size_t mutation_index = owner->puppet_bone_mutation_count++;
     MWXSceneQuickJSPuppetBoneMutation *mutation = &owner->puppet_bone_mutations[mutation_index];
-    mutation->layer_id = owner->puppet_bone_layer_id;
+    mutation->layer_id = record->layer_id;
     mutation->bone_index = (int16_t)bone_index;
     mutation->kind = impulse ? MWX_SCENE_QUICKJS_PUPPET_BONE_LINEAR_IMPULSE
                              : MWX_SCENE_QUICKJS_PUPPET_BONE_MATRIX;
@@ -246,8 +362,14 @@ bool mwx_scene_quickjs_layer_define_puppet_bone_functions(
     JSContext *context, JSValue layer, MWXSceneQuickJSOwner *owner,
     uint32_t index, bool owner_target, bool persistent
 ) {
-    if (!owner_target) return true;
+    MWXSceneQuickJSRig *rig = owner_target ? NULL :
+        mwx_scene_quickjs_rig(owner->domain, owner->domain->layers[index].layer_id, 0, NULL);
+    if (!owner_target && !rig) return true;
     const struct { const char *name; enum PuppetBoneFunction function; int argc; } functions[] = {
+        {"getLocalBoneAngles", PUPPET_BONE_GET_ANGLES, 1},
+        {"setLocalBoneAngles", PUPPET_BONE_SET_ANGLES, 2},
+        {"getAttachmentIndex", PUPPET_ATTACHMENT_INDEX, 1},
+        {"getAttachmentMatrix", PUPPET_ATTACHMENT_MATRIX, 1},
         {"getBoneCount", PUPPET_BONE_COUNT, 0},
         {"getBoneIndex", PUPPET_BONE_INDEX, 1},
         {"getBoneParentIndex", PUPPET_BONE_PARENT_INDEX, 1},
@@ -260,10 +382,14 @@ bool mwx_scene_quickjs_layer_define_puppet_bone_functions(
         {"applyBonePhysicsImpulse", PUPPET_BONE_APPLY_IMPULSE, 2},
     };
     for (size_t i = 0; i < sizeof(functions) / sizeof(functions[0]); ++i) {
+        int op = functions[i].function;
+        if (rig && (op == PUPPET_BONE_GET_WORLD || op == PUPPET_BONE_SET_WORLD ||
+                    op == PUPPET_BONE_PARENT_INDEX || op == PUPPET_BONE_APPLY_IMPULSE)) continue;
+        if (!rig && (op == PUPPET_ATTACHMENT_INDEX || op == PUPPET_ATTACHMENT_MATRIX)) continue;
         MWXSceneQuickJSLayerAccessHandle *handle = calloc(1, sizeof(*handle));
         if (handle == NULL) { JS_ThrowOutOfMemory(context); return false; }
         *handle = (MWXSceneQuickJSLayerAccessHandle){
-            .domain = owner->domain, .owner_identity = owner->identity,
+            .rig = rig, .domain = owner->domain, .owner_identity = owner->identity,
             .layer_index = index, .callback_epoch = owner->domain->callback_epoch,
             .expected_layer_id = owner_target ? 0 : owner->domain->layers[index].layer_id,
             .owner_target = owner_target, .persistent = persistent,

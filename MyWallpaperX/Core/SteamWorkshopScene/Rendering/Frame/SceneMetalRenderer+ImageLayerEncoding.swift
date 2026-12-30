@@ -308,7 +308,7 @@ nonisolated extension SceneMetalRenderer {
                     guard lit.pipeline.drawLayer(texture: source, normalTexture: lit.normalTexture,
                         materialMapTexture: lit.materialMapTexture, environmentTexture: lit.environmentTexture,
                         mvp: matrix_identity_float4x4, uniforms: uniforms, litPayload: lit.lights,
-                        encoder: encoder, encodeMesh: encodeMesh) else { return }
+                        encoder: encoder, encodeMesh: { encodeMesh($0, false) }) else { return }
                     lit.recordEnvironmentSample()
 #if DEBUG
                     trace?.recordComposition(.init(kind: "geometry-atlas-lighting", layerID: layerID,
@@ -334,7 +334,7 @@ nonisolated extension SceneMetalRenderer {
             return { encoder, source, target, uniforms, trace in
                 encoder.setCullMode(.none)
                 reflection.bind(encoder: encoder, texture: source, mvp: matrix_identity_float4x4, layer: uniforms)
-                if encodeMesh(encoder) {
+                if encodeMesh(encoder, false) {
                     reflection.observeSample?()
 #if DEBUG
                     trace?.recordComposition(.init(kind: "geometry-atlas-reflection", layerID: layerID, slot: 5,

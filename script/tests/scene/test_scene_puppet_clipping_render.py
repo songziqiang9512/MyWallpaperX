@@ -120,7 +120,8 @@ final class Allocations {
             mesh.vertices.map { .init(position: SIMD2($0.x, $0.y), texcoord: SIMD2($0.u, $0.v)) }
         }
         func buffers(_ mesh: Mesh, _ posed: [SceneQuadVertex]) -> (MTLBuffer, MTLBuffer) {
-            var posed = posed, indices = mesh.indices
+            // Metal needs nonempty storage even when every draw part has indexCount zero.
+            var posed = posed, indices = mesh.indices.isEmpty ? [UInt16(0)] : mesh.indices
             return (device.makeBuffer(bytes: &posed,
                 length: posed.count * MemoryLayout<SceneQuadVertex>.stride, options: .storageModeShared)!,
                 device.makeBuffer(bytes: &indices,

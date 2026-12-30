@@ -394,7 +394,8 @@ nonisolated extension SceneResolvedMaterialGraphExecutor {
                         material: material, capture: $0, target: target) } : nil
                 guard let passPreparation = captured.map({ .success($0.1) })
                     ?? prepareMaterialPass(program: program, material: material, target: target,
-                        descriptor: fboTarget?.resource.descriptor, partialCoverage: authoredGeometry != nil) else {
+                        descriptor: fboTarget?.resource.descriptor, preserveTarget: node.preservesUnwrittenPixels == true,
+                        partialCoverage: authoredGeometry != nil) else {
                     return .failure(.graphStructureRejected)
                 }
                 guard case let .success(prepared) = passPreparation else {

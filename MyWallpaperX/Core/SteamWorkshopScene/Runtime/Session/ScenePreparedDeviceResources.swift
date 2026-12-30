@@ -160,6 +160,7 @@ nonisolated final class ScenePreparedBaseImageResources: @unchecked Sendable {
 
     static func prepare(
         descriptor: SceneRenderDescriptor,
+        hasScriptLayerAccess: Bool = false,
         resourceView: SceneResourceView,
         device: MTLDevice,
         spriteTextureLoader: SceneMultiImageSpriteTextureLoader,
@@ -172,7 +173,7 @@ nonisolated final class ScenePreparedBaseImageResources: @unchecked Sendable {
         imageGeometryModels: [SceneAssetCatalog.ModelAsset] = [],
         ordinaryColorMipLongEdge: Int? = nil,
         automaticMipDensity: Double? = nil,
-        geometryPrepared: ([Int: [Float]]) -> Void = { _ in },
+        geometryPrepared: ([Int: [Float]], [Int: Int]) -> Void = { _, _ in },
         uploadCommandQueue: SceneTextureUploadCommandQueue = .init(),
         decodeCacheBudget: SceneTextureDecodeCacheBudget = .init(
             maximumBytes: 1_024 * 1_024 * 1_024
@@ -189,7 +190,7 @@ nonisolated final class ScenePreparedBaseImageResources: @unchecked Sendable {
                 descriptor: descriptor
             )
             let puppets = try ScenePreparedPuppetResources.prepare(
-                descriptor: descriptor, resourceView: resourceView,
+                descriptor: descriptor, resourceView: resourceView, hasScriptLayerAccess: hasScriptLayerAccess,
                 cancellationCheck: cancellationCheck)
             var entries: [Int: Entry] = [:]
             var loadedCount = 0
@@ -299,7 +300,10 @@ nonisolated final class ScenePreparedBaseImageResources: @unchecked Sendable {
                 imageRequests[layer.id] = (url, source, direct?.admitForPreparation() == true ? direct : nil, videoPayload)
             }
             try cancellationCheck()
-            geometryPrepared(geometry)
+            geometryPrepared(geometry, puppets.posesByLayerID.compactMapValues { pose in
+                guard case let .evaluated(_, _, evaluator, _, _) = pose.geometry else { return nil }
+                return evaluator.boneCount
+            })
             uploadCommandQueue.beginMipmapBatch()
             for (source, atlas) in conditionalAtlases {
                 try cancellationCheck()
