@@ -186,18 +186,18 @@ extension NSToolbarItem.Identifier { static let downloadTasks = Self("downloadTa
 /// Test-only lifetime for one native notification and its bounded deadline.
 /// Mutable observation handles stay on this actor instead of being captured
 /// by an escaping Sendable closure and assigned after that capture.
-@MainActor private final class NativePopoverEventReceipt {
+@MainActor private final class NativeEventReceipt {
     private var observer: NSObjectProtocol?
     private var deadline: Task<Void, Never>?
     private var continuation: CheckedContinuation<Bool, Never>?
 
-    func receive(_ name: Notification.Name, matching: @escaping @MainActor (NSPopover) -> Bool,
+    func receive<Source: AnyObject>(_ name: Notification.Name, matching: @escaping @MainActor (Source) -> Bool,
                  deadlineDescription: String, perform action: @MainActor () -> Void) async -> Bool {
         await withCheckedContinuation { continuation in
             self.continuation = continuation
             observer = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
                 MainActor.assumeIsolated {
-                    if let value = note.object as? NSPopover, matching(value) { self?.finish(true) }
+                    if let value = note.object as? Source, matching(value) { self?.finish(true) }
                 }
             }
             deadline = Task { @MainActor [weak self] in
@@ -293,11 +293,20 @@ extension NSToolbarItem.Identifier { static let downloadTasks = Self("downloadTa
             window.contentView?.layoutSubtreeIfNeeded()
         }
         func diagnostic(_ text: String) { FileHandle.standardError.write(Data((text + "\n").utf8)) }
+        func setMiniaturized(_ minimize: Bool) async throws {
+            let event = minimize ? NSWindow.didMiniaturizeNotification : NSWindow.didDeminiaturizeNotification
+            let received = await NativeEventReceipt().receive(event, matching: { (target: NSWindow) in target === window },
+                deadlineDescription: event.rawValue) {
+                if minimize { window.miniaturize(nil) } else { window.deminiaturize(nil) }
+            }
+            guard received else { throw CocoaError(.coderInvalidValue) }
+            await settle()
+        }
         func afterPopoverEvent(_ name: Notification.Name, matching: @escaping @MainActor (NSPopover) -> Bool,
                                perform action: @MainActor () -> Void) async -> Bool {
             // Subscribe before the single native action. The deadline bounds
             // only an AppKit lifecycle event, never a desired field value.
-            let receipt = NativePopoverEventReceipt()
+            let receipt = NativeEventReceipt()
             return await receipt.receive(name, matching: matching,
                 deadlineDescription: "phase=\(popoverPhase), event=\(name.rawValue)", perform: action)
         }
@@ -570,10 +579,10 @@ extension NSToolbarItem.Identifier { static let downloadTasks = Self("downloadTa
         let beforeMiniSteam = service.requestQueries.count
         steam.searchField.stringValue = "steam minimized draft"
         steam.controlTextDidChange(.init(name: NSControl.textDidChangeNotification, object: steam.searchField))
-        window.miniaturize(nil); await settle(0.30)
+        try await setMiniaturized(true)
         checks["steam-minimized-window-keeps-the-deferred-query-unsubmitted"] = window.isMiniaturized
             && service.requestQueries.count == beforeMiniSteam && steam.pendingSearchInput?.text == "steam minimized draft"
-        window.deminiaturize(nil); await settle(0.30)
+        try await setMiniaturized(false)
         checks["steam-deminiaturizing-submits-the-draft-once"] = service.requestQueries.count == beforeMiniSteam + 1
             && service.browserQuery == "steam minimized draft"
         steam.searchField.stringValue = "account a draft"
@@ -963,10 +972,10 @@ extension NSToolbarItem.Identifier { static let downloadTasks = Self("downloadTa
         let beforeMiniPixabay = pixabayService.searches.count
         pixabay.searchField.stringValue = "pixabay minimized draft"
         pixabay.controlTextDidChange(.init(name: NSControl.textDidChangeNotification, object: pixabay.searchField))
-        window.miniaturize(nil); await settle(0.45)
+        try await setMiniaturized(true)
         checks["pixabay-minimized-window-does-not-start-the-pending-query"] = window.isMiniaturized
             && pixabayService.searches.count == beforeMiniPixabay
-        window.deminiaturize(nil); await settle(0.45)
+        try await setMiniaturized(false)
         checks["pixabay-deminiaturizing-submits-the-draft-once"] = pixabayService.searches.count == beforeMiniPixabay + 1
             && pixabayService.currentParams.query == "pixabay minimized draft"
         pixabay.setActive(false)
