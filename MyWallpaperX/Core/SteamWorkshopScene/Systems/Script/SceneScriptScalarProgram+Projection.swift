@@ -324,15 +324,17 @@ nonisolated extension SceneScriptScalarProgram {
                     && binding.properties.isEmpty)
                 || SceneScriptDynamicProviderHostContract.supports(
                     keys: binding.wrapperKeys ?? [],
-                    host: .objectScalar
+                    host: .objectAlpha
                 )
+            let namedInput = binding.userPropertyKey.map(SceneScriptUserPropertyInputContract.validName) == true
             guard binding.targetKey == "alpha",
+                  binding.wrapperKeys?.contains("user") != true || namedInput,
                   isTimelineWrapper || isPropertyWrapper,
                   binding.targetPath == [
                       .key("objects"), .index(objectIndex), .key("alpha"),
                   ],
-                  descriptor.layers[objectIndex].alpha?.bitPattern
-                    == authored.bitPattern else { return nil }
+                  let alpha = descriptor.layers[objectIndex].alpha,
+                  namedInput || alpha.bitPattern == authored.bitPattern else { return nil }
             return target
         }
         guard binding.owner.kind == .pass,

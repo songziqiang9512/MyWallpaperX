@@ -167,7 +167,7 @@ nonisolated enum SceneDynamicTextField: String, Codable, Equatable, Hashable, Se
     case content
     case font
     case pointSize
-    case color
+    case color, backgroundColor
     case maxWidth
 }
 

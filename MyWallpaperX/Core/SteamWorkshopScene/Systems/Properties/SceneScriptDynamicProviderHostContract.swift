@@ -1,10 +1,8 @@
 import Foundation
 
 /// Exact outer-wrapper shapes shared by property routing and the SceneScript
-/// scalar/vector/text candidate catalogs. Boolean visibility may receive an
-/// outer user property through the existing lower-priority typed input channel;
-/// text content and ordinary Sound volume also accept a named outer input.
-/// Sound volume retains its own Number contract instead of widening scalars.
+/// scalar/vector/text candidate catalogs. Named inputs feed the current
+/// property value to the script only on hosts with a typed input channel.
 nonisolated enum SceneScriptDynamicProviderHostContract {
     nonisolated struct NamedSoundVolumeInput: Sendable {
         let source: String
@@ -14,6 +12,7 @@ nonisolated enum SceneScriptDynamicProviderHostContract {
 
     nonisolated enum HostKind: Equatable, Sendable {
         case objectScalar
+        case objectAlpha
         case soundVolume
         case objectVector
         case objectTransform
@@ -26,7 +25,7 @@ nonisolated enum SceneScriptDynamicProviderHostContract {
             switch self {
             case .objectVector, .objectTransform, .objectText, .particleValue, .passConstant:
                 return true
-            case .objectScalar, .soundVolume, .objectVisibility:
+            case .objectScalar, .objectAlpha, .soundVolume, .objectVisibility:
                 return false
             }
         }
@@ -34,7 +33,7 @@ nonisolated enum SceneScriptDynamicProviderHostContract {
         /// Hosts whose outer `user` key may carry a real user property key
         /// instead of being absent or null.
         var acceptsStringOuterUser: Bool {
-            self == .objectVisibility || self == .objectText
+            self == .objectVisibility || self == .objectText || self == .objectAlpha
                 || self == .soundVolume || self == .passConstant || self == .objectTransform
         }
     }
@@ -43,7 +42,7 @@ nonisolated enum SceneScriptDynamicProviderHostContract {
         if host == .objectText {
             return keys.contains("script") && keys.contains("value")
         }
-        return ((host == .objectVisibility || host == .soundVolume || host == .passConstant || host == .objectTransform)
+        return (host.acceptsStringOuterUser
             && (keys == ["script", "user", "value"]
                 || keys == ["script", "scriptproperties", "user", "value"]))
             || (host == .particleValue && keys == ["script", "value"])

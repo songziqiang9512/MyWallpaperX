@@ -51,6 +51,8 @@ Session 在原 AppKit 入口保留每条鼠标事件的位置。有窗口的事�
 | `sortLayer` | 当前拓扑排序 | 使用实际 layer handle 与合法位置；名称字符串不能代替该 handle 参数 |
 | 文字 clone/模板 | 原 String/Vector program、文本模板与 Store | definition 保留，活动实例有独立值和退出；不是复制 VM heap |
 
+图层 `alpha` 的外层命名属性提供当前标量，`scriptproperties` 独立解析各自的输入与回退值。数值种子仍须有效，条件对象不能作为透明度输入。带效果的图像沿用现有源颜色调制能力，不透明文字的 `backgroundcolor` 经文字栅格化路径更新。
+
 [公开 `getLayerIndex`](https://docs.wallpaperengine.io/en/scene/scenescript/reference/class/IScene.html#getlayerindex-layer-string-number-ilayer-number) 对名称、当前绘制序号和真实 Layer 句柄返回该层在当前顺序中的位置。名称沿原 `getLayer` 的精确字节与首匹配规则，数字是从零开始的绘制序号而不是图层 ID。来自同一场景其他脚本的有效作者图层引用沿用字段读取的身份解析。缺失、过期或无效引用与越界序号返回 `-1`，不转换作者对象或创建句柄。该查询不改变 `sortLayer`、销毁的发布边界或任何写入权限。
 
 `getInitialLayerConfig` 的名称与绘制序号直接读取同一图层目录，不构造随后即丢弃的 Layer 句柄。传入实际句柄时仍核其原 owner 与存活状态。每次重新解码作者配置为独立对象，不返回运行时值；缺失、无效或已提交退休的目标仍按原规则返回 `null`，存活动态层无法提供作者配置时仍报错。
@@ -152,6 +154,8 @@ C entry 的读取作用域归原 primitive owner：在 video-ended 前序分发�
 
 <a id="host-context"></a>
 ### 播放宿主的上下文查询
+
+桌面宿主的 `engine.isMobileDevice()` 返回 `false`。全局 `print` 复用 `console.log` 的兼容入口，不把作者输出写入运行日志。
 
 原 IEngine 宿主在模块初始化、init、update和已有事件阶段提供[公开查询 `isRunningInEditor(): Boolean`](https://docs.wallpaperengine.io/en/scene/scenescript/reference/class/IEngine.html#isrunningineditor-boolean)。本程序是Scene播放器、没有Scene编辑器，结果为false；DEBUG取证窗口、预览窗口和测试Host仍不是编辑器，不能以DEBUG/是否有窗口决定该值。查询由原engine安装与绑定owner提供，不猜脚本名称或源形状，不新增模式、配置、状态或普通帧诊断。
 

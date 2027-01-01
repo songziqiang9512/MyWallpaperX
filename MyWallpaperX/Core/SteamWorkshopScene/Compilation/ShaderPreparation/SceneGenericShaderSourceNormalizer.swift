@@ -222,7 +222,8 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
                 }
             }
             if readsBones {
-                for (name, type) in [("a_BlendIndices", "uvec4"), ("a_BlendWeights", "vec4")] {
+                for (name, type) in [("a_BlendIndices", "uvec4"), ("a_BlendWeights", "vec4"),
+                                     ("a_Normal", "vec3"), ("a_Tangent4", "vec4")] {
                     if let shape = attributes.removeValue(forKey: name), shape.type != type {
                         throw Failure.attributeUnsupported
                     }

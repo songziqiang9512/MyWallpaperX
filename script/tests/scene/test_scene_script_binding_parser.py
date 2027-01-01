@@ -587,11 +587,15 @@ class SceneScriptBindingParserTests(unittest.TestCase):
         self.assertEqual(self.objects[20]["displayScriptFields"], [])
         self.assertEqual(self.objects[30]["displayScriptFields"], [])
 
-    def test_boolean_visibility_retains_outer_user_as_typed_input(self) -> None:
+    def test_visibility_and_alpha_retain_outer_user_as_typed_input(self) -> None:
         fixture = {"version": 3, "objects": [{
             "id": 71, "image": "models/user/example.json",
             "visible": {"script": RAW_SOURCE, "user": "enabled", "value": True},
-            "alpha": {"script": RAW_SOURCE, "user": "alpha", "value": 1},
+            "alpha": {"script": RAW_SOURCE, "user": "fade", "value": 0.6,
+                      "scriptproperties": {"gain": {"user": "fade", "value": 0.25}}},
+        }, {
+            "id": 72, "image": "models/user/other.json",
+            "alpha": {"script": RAW_SOURCE, "user": "fade", "value": True},
         }]}
         path = Path(self.temporary_directory.name) / "visibility-user.json"
         path.write_text(json.dumps(fixture), encoding="utf-8")
@@ -599,9 +603,12 @@ class SceneScriptBindingParserTests(unittest.TestCase):
             [str(self.generic_binary), str(path)], check=True,
             capture_output=True, text=True,
         ).stdout)
-        self.assertEqual(len(result["bindings"]), 1)
-        self.assertEqual(result["bindings"][0]["targetKey"], "visible")
-        self.assertEqual(result["bindings"][0]["wrapperKeys"], ["script", "user", "value"])
+        self.assertEqual(len(result["bindings"]), 2)
+        bindings = {item["targetKey"]: item for item in result["bindings"]}
+        self.assertEqual(bindings["visible"]["wrapperKeys"], ["script", "user", "value"])
+        self.assertEqual(bindings["alpha"]["userPropertyKey"], "fade")
+        self.assertEqual(bindings["alpha"]["authoredValue"], 0.6)
+        self.assertEqual(bindings["alpha"]["properties"]["gain"]["value"], 0.25)
 
     def test_conditional_visibility_preserves_script_and_property_inputs(self) -> None:
         def wrapper(user, value=True):
@@ -980,17 +987,9 @@ class SceneScriptBindingParserTests(unittest.TestCase):
         )
 
     def test_null_valued_alpha_wrapper_stays_unprojected_and_yields_to_fallback(self) -> None:
-        targets = self.alpha_projection["targets"]
-        # value:null 的 alpha wrapper（SCENE_FIXTURE objects[0].alpha）在
-        # 标量投影层不产出 `.layer(10, .alpha)` 绑定目标：无有限数值种子的
-        # 包装不会被准入。它的压制解除由 fallback 认领集合的补集负责，
-        # 而不是由准入放宽负责。
         self.assertNotIn(
-            {"field": "alpha", "kind": "layer", "layerID": 10},
-            targets,
+            {"field": "alpha", "kind": "layer", "layerID": 10}, self.alpha_projection["targets"]
         )
-        # 上下文钉死：IR 层仍无损保留该 wrapper（valueType=null），证明
-        # 本断言拒绝的是投影准入，不是解析丢弃。
         self.assertEqual(self.alpha_projection["alphaBindingValueType"], "null")
 
 

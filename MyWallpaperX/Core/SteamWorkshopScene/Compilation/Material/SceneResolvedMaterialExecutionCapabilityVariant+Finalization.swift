@@ -80,8 +80,12 @@ nonisolated extension SceneResolvedMaterialVariantCache {
             )
         }
         let fields = frontend.uniformLayout.fields
+        // Skinned atlas vertices rasterize in UV space, so the compiler can discard
+        // the raster correction even though lighting still reads scene transforms.
         let usesSourceRasterProjection = template.bindsImageLayerColor && fields.contains {
             $0.authoredName == SceneResolvedMaterialHostUniformSchema.sourceRasterProjectionName
+                || (frontend.vertexPositionInput == .skinnedAtlas
+                    && SceneResolvedMaterialHostUniformSchema.requiresSourceTransformHost($0.authoredName))
         }
         if usesSourceRasterProjection, frontend.fragmentReadsRasterPosition != false {
             throw failure(.shaderPreparationFailed, phase: .preparation,

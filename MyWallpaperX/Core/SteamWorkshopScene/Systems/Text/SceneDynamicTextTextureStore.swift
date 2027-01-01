@@ -229,6 +229,7 @@ nonisolated final class SceneDynamicTextTextureStore: @unchecked Sendable {
                 fontPath: request.signature.fontPath, pointSize: request.signature.pointSize,
                 colorRGB: request.signature.colorRGB, maxWidth: request.signature.maxWidth,
                 horizontalAlignment: request.signature.horizontalAlignment,
+                backgroundColorRGB: request.signature.backgroundColorRGB,
                 resourceView: resourceView, preparedFont: preparedFont, device: device,
                 checkCancellation: { try self.checkRendering(request) })
             try checkRendering(request)
@@ -342,12 +343,14 @@ nonisolated final class SceneDynamicTextTextureStore: @unchecked Sendable {
             colorRGB: color,
             maxWidth: maxWidth,
             horizontalAlignment: stringValue(snapshot?[.layer(layerID: layer.id, field: .imageAlignment)]?.value)
-                ?? authoredStyle.horizontalAlignment
+                ?? authoredStyle.horizontalAlignment,
+            backgroundColorRGB: dynamicFields.contains(.backgroundColor)
+                ? colorValue(snapshot?[.text(layerID: layer.id, field: .backgroundColor)]?.value) : nil
         )
     }
 
     private static let allTextFields: Set<SceneDynamicTextField> = [
-        .content, .font, .pointSize, .color, .maxWidth
+        .content, .font, .pointSize, .color, .backgroundColor, .maxWidth
     ]
 
     private static func stringValue(_ value: SceneDynamicValue?) -> String? {

@@ -592,6 +592,10 @@ class SceneResolvedMaterialProgramFinalizerTests(unittest.TestCase):
             {
                 "regularGraph": "premultiplied-color",
                 "regularAsset": "unproven",
+                "auxiliaryRed": "preserved-channels",
+                "auxiliaryVector": "preserved-channels",
+                "auxiliaryArithmetic": "preserved-channels",
+                "auxiliaryRegistered": "noise",
                 "albedoAsset": "straight-albedo",
                 "noiseAsset": "noise",
                 "normalAsset": "normal",

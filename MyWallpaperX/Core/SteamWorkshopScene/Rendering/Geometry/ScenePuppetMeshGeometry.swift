@@ -41,6 +41,7 @@ nonisolated final class ScenePuppetMeshGeometry {
         let renderPipelineState: MTLRenderPipelineState
         let clipping: ScenePuppetClipping?
         let submissions: SceneSourceUpdateStateFIFO<ImageSubmission>?
+        var cullsBackFaces = false
         var bindVertices: MTLBuffer?
         var palettes: [MTLBuffer] = []
         var preparedVertexBufferIndex: Int?
@@ -118,7 +119,7 @@ nonisolated final class ScenePuppetMeshGeometry {
         clipping: ScenePuppetClipping? = nil,
         animated: Bool = false,
         tracksBackgroundBounds: Bool = false,
-        skin: ScenePuppetAnimationEvaluator? = nil
+        skin: ScenePuppetAnimationEvaluator? = nil, cullsBackFaces: Bool = false
     ) -> Result<Output, Failure> {
         guard layerWidth.isFinite, layerHeight.isFinite,
               layerWidth >= 1, layerHeight >= 1 else {
@@ -158,7 +159,13 @@ nonisolated final class ScenePuppetMeshGeometry {
         let image = ImageGeometry(mesh: mesh, vertexBuffers: vertexBuffers, indexBuffer: indexBuffer,
             renderPipelineState: pipeline.state, clipping: clipping, animated: animated || skin != nil)
         if let skin {
-            image.bindVertices = skin.preparedVertices.withUnsafeBytes {
+            let vertices = skin.preparedVertices.enumerated().map { index, vertex in
+                ScenePuppetAnimationEvaluator.SurfaceVertex(vertex: vertex,
+                    basis: mesh.tangentFrames.isEmpty
+                        ? .init(normal: SIMD3(0, 0, 1), tangent: SIMD4(1, 0, 0, 1))
+                        : mesh.tangentFrames[index])
+            }
+            image.bindVertices = vertices.withUnsafeBytes {
                 device.makeSceneBuffer(bytes: $0.baseAddress!, length: $0.count)
             }
             image.palettes = vertexBuffers.compactMap { _ in
@@ -170,6 +177,7 @@ nonisolated final class ScenePuppetMeshGeometry {
             }
         }
         image.backgroundBounds = backgroundBounds
+        image.cullsBackFaces = cullsBackFaces
         let owner = ScenePuppetMeshGeometry(layerID: layerID, geometry: .image(image))
         return .success(Output(
             product: owner.geometryProduct(image: image, atlasTexture: atlasTexture,
@@ -312,7 +320,16 @@ nonisolated final class ScenePuppetMeshGeometry {
                     clipping.draw(encoder: encoder, sourceTexture: sourceTexture, indexBuffer: image.indexBuffer)
                 } else {
                     SceneImageLayerPipeline.bindClipMask(encoder: encoder, texture: sourceTexture)
+                    // Cull the deformed surface, never the UV-space material pass.
+                    if image.cullsBackFaces {
+                        encoder.setFrontFacing(.counterClockwise)
+                        encoder.setCullMode(.back)
+                    }
                     image.drawMesh(encoder, bufferIndex: index)
+                    if image.cullsBackFaces {
+                        encoder.setCullMode(.none)
+                        encoder.setFrontFacing(.clockwise)
+                    }
                 }
                 return true
             },

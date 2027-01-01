@@ -111,6 +111,8 @@ nonisolated extension ScenePreparedDeviceResources {
                 sharedModelPath: entry.sharedModelPath, scriptModelPath: scriptModelPath,
                 bindsImageLayerColor: template.bindsImageLayerColor, buildsPuppetLayer: primary.buildsPuppetLayer,
                 readsBones: primary.readsBones,
+                cullsPuppetBackFaces: template.usesPuppetAtlas && template.renderState.rawValues.cullMode?
+                    .trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "normal",
                 directLightSlots: primary.directLightSlots)
             logSink("source material prepared: owner=\(owner) variants=\(primary.variantCount) withoutEnvironment=\(withoutEnvironment != nil)")
         }

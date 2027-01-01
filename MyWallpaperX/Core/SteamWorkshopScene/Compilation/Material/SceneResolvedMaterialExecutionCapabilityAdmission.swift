@@ -195,14 +195,12 @@ nonisolated enum SceneDynamicLayerVisibilityRouteAdmission {
         func supportedLayer(_ id: Int) -> SceneRenderDescriptor.Layer? {
             guard let group = groups[id], group.count == 1,
                   let layer = group.first else { return nil }
-            if let utility = layer.utilityLayer {
+            if layer.utilityLayer != nil {
                 // Resolve each nested group too: a valid outer member list
                 // does not prove a nested group's dependency/source contract.
-                guard utility.kind != .fullscreen || (id == layerID && layer.parentID == nil),
-                      layer.dependencyLayerIDs.isEmpty,
+                guard layer.dependencyLayerIDs.isEmpty,
                       layer.authoredDependencies.isEmpty,
-                      case let .success(sourceRoute) = utilityRoutes.resolve(layer: layer),
-                      !utility.passthrough || sourceRoute.usesAuthoredLocalSource
+                      case .success = utilityRoutes.resolve(layer: layer)
                 else { return nil }
             } else {
                 let particleLeaf = layer.contentKind == "particle"

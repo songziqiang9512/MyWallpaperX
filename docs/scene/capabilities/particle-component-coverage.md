@@ -471,7 +471,7 @@ Rope 整图路径不构造 SpriteAnimation，只传整图消费选择和原纹�
 <a id="playback"></a>
 ## 播放命令
 
-`play/pause/stop/isPlaying/emitParticles` 沿原 typed handle 和 PlaybackState 生效。pause 保实例，stop 清活动播放和出生。显式 emit 取当前回调前缀的值及已提交祖先链。粒子或祖先缺索引且 world Float 变换偏离作者值时，沿原描述补本次快照的 seed，交原 typed resolver 和 world resolver。相等则保静态帧。固定点重建复用调用上下文，晚写不修改已捕获位置，渲染重试不重放出生。沿既有空间资格验证两次调用位置及尾部再写反例。
+`play/pause/stop/isPlaying/emitParticles` 沿原 typed handle 和 PlaybackState 生效。子系统已完整准备的根发射器也接受播放控制。pause 停止新发射，保留已有粒子的老化。stop 清除根和子系统的活动粒子。带子系统的显式发射仍不开放，现有预算只覆盖根发射器。显式 emit 取当前回调前缀的值及已提交祖先链。粒子或祖先缺索引且 world Float 变换偏离作者值时，沿原描述补本次快照的 seed，交原 typed resolver 和 world resolver。相等则保静态帧。固定点重建复用调用上下文，晚写不修改已捕获位置，渲染重试不重放出生。沿既有空间资格验证两次调用位置及尾部再写反例。
 
 新 Surface、重建、暂停恢复、退出与失败延续原 Scene clock/transaction，不另建粒子播放时钟。完整 Sound/media/UI 不属于 Particle 的输出 owner。
 

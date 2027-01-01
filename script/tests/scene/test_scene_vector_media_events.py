@@ -10,10 +10,7 @@ import subprocess
 import tempfile
 import unittest
 
-try:
-    from script.tests.support.scene_vector_vm_test_support import compile_vector_harness
-except ImportError:
-    from script.tests.support.scene_vector_vm_test_support import compile_vector_harness
+from script.tests.support.scene_vector_vm_test_support import compile_vector_harness
 
 
 HARNESS = r'''
@@ -516,6 +513,10 @@ enum Harness {
             effectivePropertyValues: ["mode": .number(4)],
             frame: mediaFrame
         )
+        var recoveredTransforms: [SceneDynamicTarget: SceneDynamicValue] = [:]
+        SceneScriptDynamicLayerRuntime.overlayAuthoredTransforms(
+            propertyRecovered.layerMutations, into: &recoveredTransforms, cameraOriginInputLayerID: nil
+        )
         let propertyOnlyMediaProgram = SceneScriptVectorProgram.compile(
             domain: try SceneScriptQuickJSDomain(),
             descriptor: descriptor,
@@ -667,9 +668,7 @@ enum Harness {
             ),
             "routeAuthoredFallbackSource":
                 routeAuthoredFallbackSnapshot[mediaTarget]?.source.rawValue ?? "",
-            "propertyRecovered": vector(
-                propertyRecovered.values[propertyTarget]
-            ),
+            "propertyRecovered": vector(recoveredTransforms[propertyTarget]),
             "propertyOnlyMediaOwnerTarget":
                 propertyOnlyMediaProgram.mediaOwnerTargets == [propertyTarget],
             "propertyOnlyThumbnailTargetsEmpty":

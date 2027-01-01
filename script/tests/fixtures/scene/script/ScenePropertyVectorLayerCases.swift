@@ -316,6 +316,7 @@ extension Harness {
         let textColorTarget = SceneDynamicTarget.text(
             layerID: 501, field: .color
         )
+        let backgroundTarget = SceneDynamicTarget.text(layerID: 501, field: .backgroundColor)
         let textColorProgram = SceneScriptVectorProgram.compile(
             domain: domain,
             descriptor: descriptor,
@@ -326,13 +327,16 @@ extension Harness {
                     "dynamicTitle": .bool(false),
                     "titleColor": .string("0.25 0.5 0.75"),
                 ]
-            )],
+            ), colorBinding(key: "backgroundcolor",
+                source: "export function update(value) { return new Vec3(0.5, 0.75, 1); }",
+                value: "0 0 0", objectIndex: 5, objectID: 501),
+                colorBinding(key: "backgroundcolor", source: layerColorSource)],
             userPropertyDefinitions: [],
-            admittedLayerColorConsumerIDs: [501],
+            admittedLayerColorConsumerIDs: [500, 501],
             generation: 106
         )
         let textColorResult = textColorProgram.evaluate(
-            inputs: [textColorTarget: .vector3(0, 0, 0)],
+            inputs: [textColorTarget: .vector3(0, 0, 0), backgroundTarget: .vector3(0, 0, 0)],
             effectivePropertyValues: [:], frame: frame
         )
         let bad = SceneScriptVectorProgram.compile(
@@ -455,6 +459,19 @@ extension Harness {
             inputs: [animatedAlphaTarget: .scalar(0.75)],
             frame: frame
         )
+        let namedAlpha = SceneScriptScalarProgram.compile(
+            domain: domain, descriptor: descriptor,
+            scriptBindings: [alphaBinding(
+                source: """
+                export var scriptProperties = createScriptProperties()
+                export function update(v) { return v * scriptProperties.gain; }
+                """,
+                value: 0.9, properties: ["gain": .number(0.5)],
+                wrapperKeys: ["script", "scriptproperties", "user", "value"], userPropertyKey: "fade"
+            )],
+            generation: 144
+        )
+        let namedResult = namedAlpha.evaluate(inputs: [animatedAlphaTarget: .scalar(0.4)], frame: frame)
         // Admit-bucket republish probe: the second frame feeds the first
         // frame's published scalar back as the current value, so a strictly
         // larger result can only come from re-running the update against the
@@ -501,7 +518,7 @@ extension Harness {
             definitions: [.init(target: perspectiveTarget, valueType: .bool, authoredValue: .bool(false))],
             sceneScriptValues: [perspectiveTarget: .bool(perspectiveMutations.first?.perspective == true)]
         ).snapshot
-        defer { fixture.retained += [perspectiveProgram, layerProgram, colorProgram, spotColorProgram, currentColorProgram, undefinedColorProgram, failingColorProgram, colorFailurePeer, textColorProgram, bad, duplicate, wrongOwner, animatedOrigin, rejectedWithoutTimeline, animatedAlpha, genericAlpha, genericPropertyAlpha, rejectedAlphaWrapper] }
+        defer { fixture.retained += [perspectiveProgram, layerProgram, colorProgram, spotColorProgram, currentColorProgram, undefinedColorProgram, failingColorProgram, colorFailurePeer, textColorProgram, bad, duplicate, wrongOwner, animatedOrigin, rejectedWithoutTimeline, animatedAlpha, genericAlpha, genericPropertyAlpha, namedAlpha, rejectedAlphaWrapper] }
         return [
             "rawLayerColors": { rawLayerColorCases(fixture) },
             "layerPerspective": { [
@@ -551,6 +568,7 @@ extension Harness {
             "layerColorFailurePeerFailures": {
                 colorFailurePeerResult.failures.count },
             "textColorBindings": { textColorProgram.bindings.count },
+            "backgroundValue": { vector(textColorResult.values[backgroundTarget]) },
             "textColorValue": { vector(textColorResult.values[textColorTarget]) },
             "textColorFailures": { textColorResult.failures.count },
             "badReturn": { badResult.failures.values.first?.code ?? "" },
@@ -571,6 +589,7 @@ extension Harness {
             } },
             "genericAlphaBindings": { genericAlpha.bindings.count },
             "genericAlphaValue": { scalar(genericAlphaResult.values[animatedAlphaTarget]) },
+            "namedAlphaValue": { scalar(namedResult.values[animatedAlphaTarget]) },
             "genericPropertyAlphaBindings": { genericPropertyAlpha.bindings.count },
             "genericPropertyAlphaValue": { scalar(
                 genericPropertyAlphaResult.values[animatedAlphaTarget]

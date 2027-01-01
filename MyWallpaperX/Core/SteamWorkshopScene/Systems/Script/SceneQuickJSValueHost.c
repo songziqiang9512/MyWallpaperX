@@ -127,7 +127,7 @@ bool mwx_scene_quickjs_bind_active_engine(
         JS_IsException(engine) || previous_engine == NULL) {
         return false;
     }
-    const char *queries[] = { "isScreensaver", "isRunningInEditor" };
+    const char *queries[] = { "isScreensaver", "isRunningInEditor", "isMobileDevice" };
     for (size_t index = 0; index < sizeof(queries) / sizeof(queries[0]); ++index) {
         JSValue query = JS_NewCFunction(
             domain->context, wallpaper_host_query, queries[index], 0
@@ -411,6 +411,10 @@ bool mwx_scene_quickjs_install_value_host(MWXSceneQuickJSDomain *domain) {
         media_playback,
         read_only
     );
+    int print_result = JS_DefinePropertyValueStr(
+        context, global, "print", JS_GetPropertyStr(context, console, "log"),
+        JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE
+    );
     int console_result = JS_DefinePropertyValueStr(
         context,
         global,
@@ -448,7 +452,7 @@ bool mwx_scene_quickjs_install_value_host(MWXSceneQuickJSDomain *domain) {
     JS_FreeValue(context, shared_set);
     JS_FreeValue(context, global);
     return vec2_result >= 0 && vec3_result >= 0 && mat4_result >= 0 && builder_result >= 0
-        && media_playback_result >= 0 && console_result >= 0
+        && media_playback_result >= 0 && print_result >= 0 && console_result >= 0
         && shared_result >= 0 && date_result >= 0 && properties_result >= 0;
 }
 

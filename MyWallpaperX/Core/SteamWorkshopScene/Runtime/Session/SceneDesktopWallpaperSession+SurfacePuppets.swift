@@ -125,7 +125,8 @@ extension SceneDesktopWallpaperSession.Surface {
                 atlasTexture: atlasTexture, layerWidth: width, layerHeight: height,
                 device: metalView.metalDevice, pipeline: preparedResources.imageLayerPipeline,
                 clipping: clipping, animated: !usesStaticUVs, tracksBackgroundBounds: tracksBackgroundBounds,
-                skin: source?.readsBones == true ? evaluator : nil) {
+                skin: source?.readsBones == true ? evaluator : nil,
+                cullsBackFaces: source?.cullsPuppetBackFaces == true) {
             case let .success(output):
                 let state = ScenePuppetPlaybackState.make(layerID: layer.id, mesh: asset.mesh,
                     evaluator: evaluator, selection: selection, attachments: asset.attachments,

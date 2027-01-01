@@ -440,10 +440,10 @@ nonisolated final class SceneSoundPlaybackRegistry {
 
     func canApply(userValues: [SceneDynamicTarget: SceneDynamicValue]) -> Bool {
         program.bindings.allSatisfy { binding in
-            guard binding.volumePropertyKey != nil else { return true }
-            guard case let .scalar(value)? = userValues[binding.volumeTarget] else {
-                return false
-            }
+            // A dangling property reference keeps the authored gain, as it does at startup.
+            guard binding.volumePropertyKey != nil,
+                  let input = userValues[binding.volumeTarget] else { return true }
+            guard case let .scalar(value) = input else { return false }
             return value.isFinite && (0 ... 1).contains(value)
         }
     }

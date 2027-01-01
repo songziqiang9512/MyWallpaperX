@@ -1288,15 +1288,9 @@ private struct GenericShaderArtifactHarness {
             case .failure: commentedLocalMismatchRejected = false
             case .success: commentedLocalMismatchRejected = false
             }
-            let dead: SceneGenericShaderSourceNormalizer.Pair?
-            switch SceneGenericShaderSourceNormalizer.normalize(
-                vertexSource: vertex,
-                fragmentSource: deadFragment,
-                maximumStageSourceBytes: 64 * 1_024
-            ) {
-            case let .success(pair): dead = pair
-            case .failure: dead = nil
-            }
+            let dead = try? SceneGenericShaderSourceNormalizer.normalize(
+                vertexSource: vertex, fragmentSource: deadFragment, maximumStageSourceBytes: 64 * 1024
+            ).get()
             let atlas = try? SceneGenericShaderSourceNormalizer.normalize(
                 vertexSource: vertex.replacingOccurrences(of: "v_Live = a_TexCoord;",
                     with: "v_Live = a_TexCoord + a_Position.xy;"),
@@ -1310,12 +1304,14 @@ private struct GenericShaderArtifactHarness {
                 usesPuppetAtlas: true
             ).get()
             let skinSource = """
+            attribute vec3 a_Normal;
+            attribute vec4 a_Tangent4;
             uniform mat4x3 g_Bones[BONECOUNT];
             attribute uvec4 a_BlendIndices;
             attribute vec4 a_BlendWeights;
 
             """ + vertex.replacingOccurrences(of: "v_Live = a_TexCoord;", with:
-                "vec3 warped = mul(vec4(a_Position, 1.0), g_Bones[a_BlendIndices.y]); v_Live = warped.xy * a_BlendWeights.y;")
+                "vec3 warped = mul(vec4(a_Position, 1.0), g_Bones[a_BlendIndices.y]); v_Live = warped.xy * a_BlendWeights.y + a_Normal.xy * a_Tangent4.w;")
             let skinned = try? SceneGenericShaderSourceNormalizer.normalize(
                 vertexSource: skinSource, fragmentSource: deadFragment, maximumStageSourceBytes: 65536,
                 usesPuppetAtlas: true

@@ -56,6 +56,19 @@ def fixture_entries(control=False):
         {"id": 16, "name": "Owned effectless conditional child stays eagerly prepared", "parent": 11,
          "image": "models/own_white.json", "origin": "-64 52 0", "size": "48 48",
          "visible": {"user": {"name": "childMode", "condition": "shown"}, "value": True}},
+        {"id": 17, "parent": 11, "origin": "0 0 0", "size": "24 24",
+         "image": "models/util/composelayer.json", "config": {"passthrough": True},
+         "effects": [{"id": 170, "file": "effects/own_dim/effect.json", "visible": False}]},
+        {"id": 18, "parent": 11, "image": "models/util/fullscreenlayer.json",
+         "effects": [{"id": 180, "file": "effects/own_dim/effect.json", "visible": False}]},
+        {"id": 19, "parent": 11, "origin": "64 52 0", "size": "32 32",
+         "image": "models/own_white.json", "color": {"value": "1 1 1",
+             "script": "export function update(v) { return new Vec3(0, 1, 1); }"},
+         "effects": [{"id": 190, "file": "effects/own_dim/effect.json"}]},
+        {"id": 21, "parent": 11, "origin": "64 -52 0", "size": "48 36",
+         "text": "I", "font": "systemfont_arial", "pointsize": 8, "padding": 18,
+         "opaquebackground": True, "backgroundcolor": {"value": "0 0 0",
+             "script": "export function update(v) { return new Vec3(0, 0, 1); }"}},
         {"id": 30, "name": "Healthy green root peer", "image": "models/own_solid.json",
          "origin": "192 128 0", "size": "48 48", "color": "0 1 0"}]
     project = {"type": "scene", "file": "scene.json", "general": {"properties": {
@@ -64,6 +77,8 @@ def fixture_entries(control=False):
             {"label": "Shown", "value": "shown"}, {"label": "Hidden", "value": "hidden"}]}}}}
     entries = {"scene.json": encoded({"version": 3, "general": {
         "orthogonalprojection": {"width": 256, "height": 256}, "clearcolor": "0 0 0"}, "objects": objects}),
+        "models/util/composelayer.json": encoded({"width": 24, "height": 24, "autosize": False}),
+        "models/util/fullscreenlayer.json": encoded({"width": 256, "height": 256, "autosize": False}),
         "models/own_solid.json": encoded({"solidlayer": True, "width": 256, "height": 256}),
         "models/own_white.json": encoded({"material": "materials/own_white.json"}),
         "materials/own_white.json": encoded({"passes": [{"shader": "genericimage", "textures": ["materials/own_white.png"]}]}),
@@ -96,7 +111,9 @@ def measure(path, shown, effect):
     expected = {key: {"canvasRect": rect, "expectedRGB": GREEN if key == "peer"
                      else (WHITE if key == "plain" or not effect else GRAY) if shown else BLACK}
                 for key, rect in RECTS.items()}
-    result = measure_capture(path, {"oracle": expected, "channelTolerance": 4})
+    expected["tinted"] = {"canvasRect": (184, 68, 200, 84), "expectedRGB": (0, 128, 128) if shown else BLACK}
+    expected["textBackground"] = {"canvasRect": (180, 176, 184, 184), "expectedRGB": (0, 0, 255) if shown else BLACK}
+    result = measure_capture(path, {"canvas": [256, 256], "oracle": expected, "channelTolerance": 4})
     result.update(dimensions=[width, height], whiteCount=white, redCount=red,
                   whiteMaskSHA256=hashlib.sha256(mask).hexdigest())
     return result
@@ -127,7 +144,7 @@ class SceneParentVisibilityIntegrationTests(unittest.TestCase):
                 snapshots[name] = [state["clock"], state["fx"]]
             after = 2 * len(sequence) + 2
             duration = after + 2
-        protocol = {"canvas": 256, "initialParentVisible": initial, "control": control,
+        protocol = {"canvas": [256, 256], "initialParentVisible": initial, "control": control,
             "liveEvery2Seconds": sequence, "snapshotParentEffectValues": snapshots,
             "snapshotTimesSeconds": {name: after if name == "scene-after-window.png" else 1 if name == "scene-ready-window.png"
                                      else 1.5 + int(name.split("-")[2]) for name in snapshots},

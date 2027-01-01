@@ -515,7 +515,8 @@ class ScenePropertyVectorScriptTests(unittest.TestCase):
 
     def test_effectful_text_color_uses_static_script_properties_and_vec3_vm(self) -> None:
         value = self.result()
-        self.assertEqual(value["textColorBindings"], 1)
+        self.assertEqual(value["textColorBindings"], 2)
+        self.assertEqual(value["backgroundValue"], [0.5, 0.75, 1])
         self.assertEqual(value["textColorValue"], [0.25, 0.5, 0.75])
         self.assertEqual(value["textColorFailures"], 0)
 
@@ -564,6 +565,7 @@ class ScenePropertyVectorScriptTests(unittest.TestCase):
         self.assertAlmostEqual(value["genericAlphaValue"], 0.75 + 1 / 60)
         self.assertEqual(value["genericPropertyAlphaBindings"], 1)
         self.assertEqual(value["genericPropertyAlphaValue"], 1.0)
+        self.assertAlmostEqual(value["namedAlphaValue"], 0.2, places=6)
         self.assertTrue(value["genericAlphaWrongWrapperRejected"])
         self.assertEqual(value["mediaAnimationCommands"], ["stop", "play"])
         self.assertTrue(value["mediaGenerationDeduplicated"])

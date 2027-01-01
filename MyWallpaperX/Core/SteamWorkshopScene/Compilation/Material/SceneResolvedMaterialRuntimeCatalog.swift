@@ -504,6 +504,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                 && material.renderState.blending != nil
             guard let state = sourceEvaluationState(material.renderState,
                     allowsSourceOverwrite: proof != nil || bindsImageLayerColor,
+                    usesPuppetMesh: puppetBoneCounts[layer.id] != nil,
                     capturesMainTarget: capturesMainTarget) else {
                 result[layer.id] = reject("render-state-unsupported"); continue
             }
@@ -656,7 +657,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
     /// that omitted authored blending/culling has a proven backend default.
     private static func sourceEvaluationState(
         _ raw: SceneResolvedMaterialNode.RenderState,
-        allowsSourceOverwrite: Bool,
+        allowsSourceOverwrite: Bool, usesPuppetMesh: Bool,
         capturesMainTarget: Bool = false
     ) -> SceneMaterialRenderState? {
         func allows(_ value: String?, _ expected: String) -> Bool {
@@ -681,7 +682,8 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
             && (allows(raw.blending, "translucent") || allows(raw.blending, "additive") || allows(raw.blending, "normal"))
             && allows(raw.alphaWriting, "default")
         guard (allows(raw.blending, "normal") || provenRawOverwrite), allows(raw.depthTest, "disabled"),
-              allows(raw.depthWrite, "disabled"), allows(raw.cullMode, "nocull"),
+              allows(raw.depthWrite, "disabled"),
+              allows(raw.cullMode, "nocull") || (usesPuppetMesh && allows(raw.cullMode, "normal")),
               raw.alphaWriting == nil || allows(raw.alphaWriting, "enabled") || provenRawOverwrite else { return nil }
         return .init(rawValues: .init(blending: raw.blending, depthTest: raw.depthTest,
             depthWrite: raw.depthWrite, cullMode: raw.cullMode, alphaWriting: raw.alphaWriting),

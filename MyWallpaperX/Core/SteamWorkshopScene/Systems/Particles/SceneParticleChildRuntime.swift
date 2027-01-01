@@ -325,7 +325,7 @@ nonisolated final class SceneParticleChildRuntime {
         controlPointFrame: SceneParticleControlPointFrame? = nil,
         rootTranslationOffset: SIMD3<Double> = .zero,
         isFrozen: Bool = false,
-        isVisible: Bool = true
+        isVisible: Bool = true, playbackIntent: SceneParticlePlaybackIntent = .playing
     ) -> SceneParticleChildAdvanceResult {
 #if DEBUG
         frameLimitations.removeAll(keepingCapacity: true)
@@ -336,7 +336,7 @@ nonisolated final class SceneParticleChildRuntime {
                 pointerLocalPosition: pointerLocalPosition, dynamicControlPoints: dynamicControlPoints,
                 dynamicControlPointAngles: dynamicControlPointAngles, audioInput: audioInput,
                 worldSpaceFrame: worldSpaceFrameOverride, controlPointFrame: controlPointFrame,
-                rootTranslationOffset: rootTranslationOffset, allowsEmission: isVisible)
+                rootTranslationOffset: rootTranslationOffset, allowsEmission: isVisible && playbackIntent == .playing)
             let rootPoints = streamsRootParticles ? parentParticles.prefix(8).map(\.position) : []
             let parentFrames = advanceDepthOne(parentParticles, points: rootPoints, input: input)
             retireCompletedSystems(depth: 1, into: &retiredRenderSystems)
@@ -478,6 +478,13 @@ nonisolated final class SceneParticleChildRuntime {
         return pendingAudioEvaluationObservations
     }
 #endif
+
+    func discardPopulationForPlayback() {
+        systems.removeAll { templates[templatePositions[$0.templateIndex]].trigger != .staticChild }
+        for system in systems {
+            system.simulator.discardPopulationForPlayback()
+        }
+    }
 
     func teardown() {
         systems.removeAll(keepingCapacity: false)

@@ -47,6 +47,11 @@ nonisolated struct ScenePuppetAnimationEvaluator {
         let normalizedWeights: SIMD4<Float>
     }
 
+    nonisolated struct SurfaceVertex {
+        let vertex: PreparedVertex
+        let basis: SceneMdlPuppetMesh.TangentFrame
+    }
+
     let rig: SceneMdlPuppetRig
     private let referenceLocalMatrices: [simd_float4x4]
     private let referencePoses: [Pose]

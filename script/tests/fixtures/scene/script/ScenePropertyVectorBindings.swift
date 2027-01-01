@@ -88,7 +88,8 @@ extension Harness {
         source: String,
         value: Double,
         properties: [String: SceneJSONValue] = [:],
-        wrapperKeys: [String] = ["animation", "script", "value"]
+        wrapperKeys: [String] = ["animation", "script", "value"],
+        userPropertyKey: String? = nil
     ) -> SceneScriptBindingIR {
         .init(
             source: source,
@@ -100,7 +101,7 @@ extension Harness {
             properties: properties,
             authoredValue: .number(value),
             valueType: .number,
-            wrapperKeys: wrapperKeys
+            wrapperKeys: wrapperKeys, userPropertyKey: userPropertyKey
         )
     }
 
@@ -131,6 +132,7 @@ extension Harness {
     }
 
     static func colorBinding(
+        key: String = "color",
         source: String,
         value: String = "0.2 0.3 0.4",
         objectIndex: Int = 4,
@@ -144,7 +146,7 @@ extension Harness {
                 effectIndex: nil, effectID: nil, passIndex: nil, passID: nil
             ),
             targetPath: [
-                .key("objects"), .index(objectIndex), .key("color"),
+                .key("objects"), .index(objectIndex), .key(key),
             ],
             properties: properties,
             authoredValue: .string(value),

@@ -9,12 +9,19 @@ func samplerPurposeToken(
     assetReference: Bool = false,
     namedTargetReference: Bool = false,
     systemProviderName: String? = nil,
-    assetPath: String = "textures/fixture.tex"
+    assetPath: String = "textures/fixture.tex",
+    auxiliaryRead: String? = nil
 ) -> String {
     let shader = contract(
         revision: "sampler-schema",
         samplerMetadata: metadata,
-        vertexSamplerMetadata: vertexMetadata
+        vertexSamplerMetadata: vertexMetadata,
+        fragmentSourceOverride: auxiliaryRead.map { read in
+            """
+            uniform sampler2D g_Texture3; // \(metadata ?? "{}")
+            void main() { gl_FragColor = vec4(\(read)); }
+            """
+        }
     )
     guard case let .accepted(prepared) =
             SceneAuthoredShaderPreparation.prepareShaderStages(
@@ -24,7 +31,7 @@ func samplerPurposeToken(
             ) else { return "preparation-failed" }
     do {
         guard let sampler = try SceneResolvedMaterialShaderSchema
-            .activeSamplers(prepared)[0] else { return "missing" }
+            .activeSamplers(prepared)[auxiliaryRead == nil ? 0 : 3] else { return "missing" }
         let reference: Template.TextureReference
         if let systemProviderName {
             reference = .provider(.system(systemProviderName))

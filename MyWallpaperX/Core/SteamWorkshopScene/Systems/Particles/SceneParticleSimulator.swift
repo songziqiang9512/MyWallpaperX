@@ -127,6 +127,7 @@ nonisolated final class SceneParticleSimulator: @unchecked Sendable {
         initialDynamicControlPoints: [Int: SIMD3<Double>] = [:],
         initialDynamicControlPointAngles: [Int: SIMD3<Double>] = [:],
         initialPlayback: SceneParticlePlaybackSnapshot = .init(),
+        childrenPrepared: Bool = false,
         initialAudioInput: SceneParticleAudioInput = .silent,
         initialTiming: SceneParticleFrameTiming = .init(),
         sceneIsOrthographic: Bool = true,
@@ -150,9 +151,9 @@ nonisolated final class SceneParticleSimulator: @unchecked Sendable {
         defersInitialWarmup: Bool = false
     ) {
         self.playback = initialPlayback
-        self.playbackHasWork = definition.preparedPlaybackWork(
+        self.playbackHasWork = definition.children.isEmpty || childrenPrepared ? definition.preparedPlaybackWork(
             instanceOverride: instanceOverride, hasLayerImageMap: layerImageEmissionMap != nil
-        )
+        ) : nil
         self.definition = definition
         self.instanceOverride = instanceOverride
         self.activeInstanceOverride = initialDynamicInstanceOverride ?? instanceOverride
@@ -200,7 +201,8 @@ nonisolated final class SceneParticleSimulator: @unchecked Sendable {
             return ($0.offset, source)
         }
         let tintsColorChanges = authoredColorInitializers.isEmpty && !definition.flags.disablesColorOverrides
-        explicitInitializerWork = Self.explicitInitializerWork(plans: initializerExecutionPlans)
+        // Explicit emission only budgets a root candidate, without child fan-out.
+        explicitInitializerWork = definition.children.isEmpty ? Self.explicitInitializerWork(plans: initializerExecutionPlans) : nil
         var pointConsumers = definition.emitters.compactMap { definition.emitterControlPointSource(for: $0) }
         for plan in initializerExecutionPlans {
             if case let .positionBetweenControlPoints(between?) = plan {

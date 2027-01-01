@@ -372,35 +372,29 @@ nonisolated enum SceneScriptBindingIRParser {
     ) {
         guard let wrapper = rawValue as? [String: Any],
               wrapper.keys.contains("script") else { return }
-        let directTextPropertyOwner: Bool
-        if owner.kind == .object,
-           let objectIndex = owner.objectIndex {
-            directTextPropertyOwner = path == [
-                .key("objects"), .index(objectIndex), .key("text"),
-            ]
+        let directObjectPropertyOwner: Bool
+        if owner.kind == .object, path.count == 3, case let .key(field)? = path.last,
+           let user = wrapper["user"], !(user is NSNull) {
+            switch field {
+            case "text":
+                directObjectPropertyOwner = true
+            case "visible":
+                directObjectPropertyOwner = SceneScriptDynamicProviderHostContract.supports(
+                    wrapper, host: .objectVisibility
+                ) && SceneJSONValue(jsonObject: wrapper["value"] as Any)?.boolValue != nil
+            case "alpha":
+                directObjectPropertyOwner = SceneScriptDynamicProviderHostContract.supports(
+                    wrapper, host: .objectAlpha
+                ) && SceneJSONValue(jsonObject: wrapper["value"] as Any)?.numberValue?.isFinite == true
+            case "volume":
+                directObjectPropertyOwner = isSoundObject && SceneScriptDynamicProviderHostContract
+                    .namedSoundVolumeInput(wrapper) != nil
+            default:
+                directObjectPropertyOwner = !isCameraObject && SceneScriptDynamicProviderHostContract
+                    .namedObjectTransformField(field, wrapper: wrapper) != nil
+            }
         } else {
-            directTextPropertyOwner = false
-        }
-        let directBooleanVisibilityOwner = owner.kind == .object
-            && path.last == .key("visible")
-            && path.count == 3
-            && SceneScriptDynamicProviderHostContract.supports(
-                wrapper, host: .objectVisibility
-            )
-            && SceneJSONValue(jsonObject: wrapper["value"] as Any)?.boolValue != nil
-        let directSoundVolumeOwner = isSoundObject && owner.kind == .object
-            && owner.objectIndex.map { path == [
-                .key("objects"), .index($0), .key("volume"),
-            ] } == true
-            && SceneScriptDynamicProviderHostContract
-                .namedSoundVolumeInput(wrapper) != nil
-        let directTransformPropertyOwner: Bool
-        if owner.kind == .object, path.count == 3, !isCameraObject,
-           case let .key(field)? = path.last {
-            directTransformPropertyOwner = SceneScriptDynamicProviderHostContract
-                .namedObjectTransformField(field, wrapper: wrapper) != nil
-        } else {
-            directTransformPropertyOwner = false
+            directObjectPropertyOwner = false
         }
         let directPassPropertyOwner: Bool
         if owner.kind == .pass,
@@ -424,8 +418,7 @@ nonisolated enum SceneScriptBindingIRParser {
             directPassPropertyOwner = false
         }
         if let userValue = wrapper["user"], !(userValue is NSNull),
-           !directTextPropertyOwner && !directBooleanVisibilityOwner
-            && !directPassPropertyOwner && !directSoundVolumeOwner && !directTransformPropertyOwner {
+           !directObjectPropertyOwner && !directPassPropertyOwner {
             diagnostics.append(.init(code: .conflictingSources, targetPath: path))
             return
         }

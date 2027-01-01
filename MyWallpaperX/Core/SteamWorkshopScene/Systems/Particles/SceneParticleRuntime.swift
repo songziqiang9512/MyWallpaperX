@@ -74,6 +74,7 @@ nonisolated final class SceneParticleRuntime {
     func clearStoppedPlaybackCaches(_ layerIDs: Set<Int>) {
         for index in layers.indices where layerIDs.contains(layers[index].layerID) {
             layers[index].rootRender?.clearOutputs()
+            layers[index].childRuntime?.discardPopulationForPlayback()
         }
     }
 
@@ -98,13 +99,13 @@ nonisolated final class SceneParticleRuntime {
             root.simulator.applyPlaybackTransition(transition)
             if transition.action == .stop {
                 root.clearOutputs()
+                layers[index].childRuntime?.discardPopulationForPlayback()
             }
             layers[index].rootRender = root
         }
     }
 
     var activeLayerIDs: [Int] { layers.map(\.layerID) }
-
     private func rebuildLayerIndices() {
         layerIndices = Dictionary(uniqueKeysWithValues: layers.enumerated().map { ($0.element.layerID, $0.offset) })
     }
@@ -435,7 +436,7 @@ nonisolated final class SceneParticleRuntime {
                 plans: renderers,
                 layer: layer,
                 path: path,
-                hasChildSystems: retainedChildRuntime != nil,
+                childRuntime: retainedChildRuntime,
                 colorMipSelection: layer.parentID == nil ? colorMipSelection : nil,
                 automaticColor: automaticColors[layer.id],
                 layerImageMap: layerImageMap,
@@ -730,7 +731,7 @@ nonisolated final class SceneParticleRuntime {
                         ?? layers[index].rootRender?.simulator.activeWorldSpaceFrame?.birthPositionOffset
                         ?? childRuntime.lastWorldSpaceFrame?.birthPositionOffset ?? .zero,
                     isFrozen: frozenWorldSpaceLayerIDs.contains(layerID),
-                    isVisible: isVisible
+                    isVisible: isVisible, playbackIntent: layers[index].rootRender?.simulator.playback.intent ?? .playing
                 )
 #if DEBUG
                 collectEvaluationObservations(layerID: layerID, childRuntime: childRuntime)
@@ -887,7 +888,7 @@ nonisolated final class SceneParticleRuntime {
     // swiftlint:disable:next function_parameter_count
     private func makeRootRenderRuntime(
         asset: SceneParticleAsset, plans: [SceneParticleRendererPlan],
-        layer: SceneRenderDescriptor.Layer, path: String, hasChildSystems: Bool,
+        layer: SceneRenderDescriptor.Layer, path: String, childRuntime: SceneParticleChildRuntime?,
         colorMipSelection: SceneOrdinaryImageMipSelection?,
         automaticColor: SceneParticleAutomaticColor?,
         layerImageMap: SceneParticleLayerImageEmissionMap?,
@@ -923,7 +924,7 @@ nonisolated final class SceneParticleRuntime {
             recordOrdinaryColor(binding, layerID: layer.id)
         }
         let sceneIsOrthographic = descriptor.camera.authoredOrthographicProjectionActive == true
-        if !hasChildSystems, layer.parentID == nil, let state = asset.pipelineState,
+        if childRuntime == nil, layer.parentID == nil, let state = asset.pipelineState,
            state.depthWriteEnabled, state.blendMode == .translucent || state.blendMode == .additive,
            prepared.allSatisfy(\.usesSceneCamera) {
             let ignoresCanvasDepthWrite = sceneIsOrthographic
@@ -949,7 +950,7 @@ nonisolated final class SceneParticleRuntime {
             initialDynamicInstanceOverride: initialInstanceOverride,
             initialDynamicControlPoints: initialDynamicValues.particleControlPoints(layerID: layer.id),
             initialDynamicControlPointAngles: initialDynamicValues.particleControlPointAngles(layerID: layer.id),
-            initialPlayback: initialPlayback,
+            initialPlayback: initialPlayback, childrenPrepared: childRuntime?.handlesAllChildren == true,
             initialAudioInput: initialAudioInput, initialTiming: .init(sceneTime: initialSceneTime),
             sceneIsOrthographic: sceneIsOrthographic,
             seed: UInt64(bitPattern: Int64(layer.id)),
@@ -962,7 +963,7 @@ nonisolated final class SceneParticleRuntime {
             controlPointFrame: controlPointFrame,
             collisionBoundsFrame: collisionBoundsFrame,
             stepSnapshotPolicies: prepared.compactMap { $0.snapshotPolicy },
-            allowsContinuousFrameUpdate: !hasChildSystems,
+            allowsContinuousFrameUpdate: childRuntime == nil,
             defersInitialWarmup: defersInitialWarmup
         )
         return SceneParticleRootRenderRuntime(

@@ -395,12 +395,10 @@ nonisolated extension SceneParticleEmitter {
 }
 
 nonisolated extension SceneParticleDefinition {
-    /// Admission is prepared with the root. Children and unknown schedules
-    /// remain unavailable to author playback commands, even if rendering works.
     func preparedPlaybackWork(
         instanceOverride: SceneParticleInstanceOverride?, hasLayerImageMap: Bool
     ) -> Bool? {
-        guard children.isEmpty, !emitters.isEmpty else { return nil }
+        guard !emitters.isEmpty else { return nil }
         var hasWork = false
         for emitter in emitters {
             guard let active = playbackWork(emitter, instanceOverride, hasLayerImageMap) else { return nil }

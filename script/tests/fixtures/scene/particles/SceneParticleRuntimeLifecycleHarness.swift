@@ -737,7 +737,20 @@ extension Harness {
                 ? playback.lifecycleSnapshot.childSystemCount > 0
                     && frozen.contains { $0.layerID == 42 && $0.childTemplateIndex != nil }
                 : playback.lifecycleSnapshot.childSystemCount == 0
-            facts[trigger + "-authored-child-playback-query-is-unavailable"] = playback.playbackObservation(layerID: 42) == nil
+            playback.applyPlaybackTransitions([.init(layerID: 42, action: .pause, revision: 1)])
+            let root = playback.playbackSimulators.first { $0.0 == 42 }!.1
+            let count = root.particles.count
+            _ = playback.advance(by: 1.0 / 30, pointerLocalPositions: pointers)
+            _ = control.advance(by: 1.0 / 30, pointerLocalPositions: pointers)
+            facts[trigger + "-pause-keeps-existing-population"] = playback.playbackObservation(layerID: 42)?.intent == .paused
+                && root.particles.count == count && count > 0
+            playback.applyPlaybackTransitions([.init(layerID: 42, action: .stop, revision: 2)])
+            facts[trigger + "-stop-clears-child-systems"] = root.particles.isEmpty
+                && playback.lifecycleSnapshot.childSystemCount == 0
+            playback.applyPlaybackTransitions([.init(layerID: 42, action: .play, revision: 3)])
+            _ = playback.advance(by: 1.0 / 30, pointerLocalPositions: pointers)
+            _ = control.advance(by: 1.0 / 30, pointerLocalPositions: pointers)
+            facts[trigger + "-resume-emits-again"] = !root.particles.isEmpty
             let visible = SceneDynamicTarget.layer(layerID: 42, field: .visibility)
             let hidden = SceneDynamicSnapshotResolver().resolve(frameIndex: 2, generation: 1,
                 definitions: [.init(target: visible, valueType: .bool, authoredValue: .bool(true))],

@@ -159,7 +159,13 @@ nonisolated struct SceneResolvedMaterialCompiledVariant {
         self.textureFormats = textureFormats
         self.preparedAssembly = preparedAssembly
         self.usesSourceTransforms = preparedAssembly.preparedUniformBindings.contains {
-            $0.source == .host(.sourceRasterProjection)
+            guard case let .host(host) = $0.source else { return false }
+            switch host {
+            case .sourceModel, .sourceNormalModel, .sourceViewProjection, .sourceEyePosition,
+                 .sourceModelViewProjection, .sourceModelViewProjectionInverse, .sourceRasterProjection:
+                return true
+            default: return false
+            }
         }
         self.resolvedIntegerCombos = resolvedIntegerCombos
         self.preparedOutputContent = preparedOutputContent

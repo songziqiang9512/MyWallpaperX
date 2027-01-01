@@ -48,6 +48,8 @@ void main() {
         let skin = readsBones ? """
         layout(location = 2) in uvec4 a_BlendIndices;
         layout(location = 3) in vec4 a_BlendWeights;
+        layout(location = 4) in vec3 a_Normal;
+        layout(location = 5) in vec4 a_Tangent4;
         layout(std430, set = 0, binding = 2) readonly buffer MWXSkin { mat4x3 g_Bones[]; };
         """ : ""
         return """

@@ -66,6 +66,7 @@ nonisolated extension SceneResolvedMaterialRuntimeBridge {
         var bindsImageLayerColor = false
         var buildsPuppetLayer = false
         var readsBones = false
+        var cullsPuppetBackFaces = false
         var directLightSlots: (point: Int, spot: Int) = (0, 0)
     }
 

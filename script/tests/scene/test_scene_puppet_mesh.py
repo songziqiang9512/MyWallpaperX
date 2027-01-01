@@ -75,6 +75,10 @@ enum Harness {
                 entry["stride"] = mesh.vertexStride
                 entry["blockOffset"] = mesh.meshBlockOffset
                 entry["vertexCount"] = mesh.vertices.count
+                if let frame = mesh.tangentFrames.first {
+                    entry["normal"] = [frame.normal.x, frame.normal.y, frame.normal.z]
+                    entry["tangent"] = [frame.tangent.x, frame.tangent.y, frame.tangent.z, frame.tangent.w]
+                }
                 entry["triangleCount"] = mesh.triangleCount
                 entry["indices"] = mesh.indices.map(Int.init)
                 entry["vertices"] = mesh.vertices.map { vertex in
@@ -151,7 +155,7 @@ def build_mdl(
     vertex_blob = b""
     for x, y, z, u, v in vertices:
         record = struct.pack("<3f", x, y, z)
-        record += b"\x00" * (stride - 20)
+        record += struct.pack("<7f", 0, 0, 1, 1, 0, 0, -1) + bytes(32) if stride == 80 else bytes(stride - 20)
         record += struct.pack("<2f", u, v)
         vertex_blob += record
     index_blob = struct.pack("<%dH" % len(indices), *indices)
@@ -477,6 +481,8 @@ class SceneMdlPuppetMeshReaderTests(unittest.TestCase):
         self.assertTrue(entry["ok"], entry)
         self.assertEqual(entry["version"], "MDLV0023")
         self.assertEqual(entry["stride"], 80)
+        self.assertEqual(entry["normal"], [0, 0, 1])
+        self.assertEqual(entry["tangent"], [1, 0, 0, -1])
         self.assertEqual(entry["vertexCount"], 3)
         self.assertEqual(entry["triangleCount"], 2)
         self.assertEqual(entry["indices"], [0, 1, 2, 2, 1, 0])
@@ -489,6 +495,7 @@ class SceneMdlPuppetMeshReaderTests(unittest.TestCase):
         entry = self.results["stride84.mdl"]
         self.assertTrue(entry["ok"], entry)
         self.assertEqual(entry["stride"], 84)
+        self.assertNotIn("tangent", entry)
         self.assertEqual(entry["vertices"][1], [10.0, -20.0, 0.0, 0.5, 0.75])
 
     def test_stride_48_block_proven_by_real_asset_parses(self):

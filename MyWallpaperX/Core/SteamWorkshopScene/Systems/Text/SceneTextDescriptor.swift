@@ -87,7 +87,7 @@ nonisolated struct SceneTextDescriptor: Codable {
         pointSize: Float? = nil,
         colorRGB: [Float]? = nil,
         maxWidth: Float? = nil,
-        horizontalAlignment: String? = nil
+        horizontalAlignment: String? = nil, backgroundColorRGB: [Float]? = nil
     ) -> SceneTextDescriptor {
         SceneTextDescriptor(
             fontPath: fontPath ?? self.fontPath,
@@ -104,7 +104,7 @@ nonisolated struct SceneTextDescriptor: Codable {
             maxWidth: max(0, maxWidth ?? self.maxWidth),
             useEllipsis: useEllipsis,
             opaqueBackground: opaqueBackground,
-            backgroundColorRGB: backgroundColorRGB,
+            backgroundColorRGB: backgroundColorRGB ?? self.backgroundColorRGB,
             backgroundBrightness: backgroundBrightness,
             outline: outline,
             dropShadow: dropShadow

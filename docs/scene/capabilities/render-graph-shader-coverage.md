@@ -235,6 +235,8 @@ RenderDescriptor 提名声明 passthrough、单一 source pass 和 typed framebu
 目标租借在自身不可变资源表内投影作者 FBO 和物理 token 描述一次。普通帧直接借用该投影，发布按 token 找描述，不反复扫全表。只有 complete plan、物理分配代次和资源映射均与上一已验状态相同，才跳过静态分配复核；新代次、坏绑定、history rehydrate 与 GPU 纹理核对仍走原局部失败边界。
 
 <a id="shared-source-image-scroll"></a>
+骨骼图片源材质读取绑定姿态的法线与带手性切线。80 字节 MDL 顶点沿原骨骼索引与权重流上传这两个属性，变换交给作者顶点程序。没有方向流的平面网格使用局部正 Z 与正 X 基。终端网格仍只应用一次姿态，普通四边形不获得网格属性。
+
 ### 共享图片源材质的滚动与作者值
 
 经现有接口证明的单纹理调色材质，有限的静态 UV 滚动值交给完整 source Program，以原时钟、采样和颜色参数生成共享来源。只有零滚动且其他参数中性时才可降为直接合成。完整 Program 中，解析后的属性目录未定义直接属性时使用已验证的作者值，颜色脚本仍以该值为输入。已声明的属性沿现 typed writer，错型、冲突、缺作者值和不支持的动态滚动保局部拒绝。
@@ -480,7 +482,9 @@ Program 只对已证明的颜色槽做 PMA/straight 适配；data/signal 保原�
 <a id="text-source-capture"></a>
 独立顶层可见文字的首个 effect 若实际读取捕获的 layer source 并写自身输出或后续读取的 framebuffer，沿原有序前缀捕获。RGB 仍用 `glyphRGB + prefixRGB × (1 − coverage)`，其中 glyphRGB 按有效字形覆盖预乘。载体只将 alpha 存为 `coverage²`，后继在实际纹理上取样；背景 alpha 不混入该通道。SDR/HDR 共用此合同。无特效、子层、图 provider、图像及未消费的 framebuffer 沿原路径。首 effect 停用或失败仍从原字形继续，前缀只在捕获时读取一次。
 
-仅红通道 scalar 或 alpha-only 读取有各自准备证明，不能从一条 swizzle 推出整张纹理是 mask。未知用途、混合颜色/数据流或反射不守恒保持局部拒绝。R/A preserved-channel 路径不能外推所有 `.xw` generic artifact 已有完整输出证明。
+蒙皮源材质在 UV 空间求值时仍按活跃的光照输入取得模型、法线和相机变换。80 字节的 MDL 顶点沿原骨骼绑定传入法线和含方向符号的切线。普通背面剔除随最终变形网格执行。
+
+普通辅助槽声明无类型的二维资产缺省值时，作者覆盖与缺省资源按同一采样合同读取。无独立材质、格式和就绪开关的整向量或红通道读取保留原通道。无缺省值的辅助材质输入若所有读取都在片元主函数中直接投影 RGB 后参与算术运算，也保留原通道。显式用途、已登记资源和已证明的颜色输入仍优先。仅红通道 scalar 或 alpha-only 读取有各自准备证明，不能从一条 swizzle 推出整张纹理是 mask。未知用途、混合颜色/数据流或反射不守恒保持局部拒绝。R/A preserved-channel 路径不能外推所有 `.xw` generic artifact 已有完整输出证明。
 
 HDR 合成与显示 EDR 分开。已取得附件读取资格的单采样 RGBA16F 清色帧，沿原终端按顺序在同一 encoder 叠加 HDR Bloom、从 `color(0)` 映射 SDR 或 EDR，省一次全尺寸附件存取。保两套 PSO、色域、alpha 和唯一输出。持久 raw 和独立纹理输入沿原路径；Bloom 停用或编码失败时，显示映射仍可单独编码。诊断记录联合区间。验收比较完整像素、真实失败、原包及独立作者样本。物理 EDR 需实际显示取证，受光范围见[光照](advanced-object-coverage.md#lighting)。
 

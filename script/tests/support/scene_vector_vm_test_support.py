@@ -299,6 +299,8 @@ struct SceneRenderDescriptor {
     }
 
     struct TextStyle {
+        var opaqueBackground = false
+        var backgroundColorRGB: [Float] = [0, 0, 0]
         var horizontalAlignment: String? = nil
         let fontPath: String?
         let colorRGB: [Float]?

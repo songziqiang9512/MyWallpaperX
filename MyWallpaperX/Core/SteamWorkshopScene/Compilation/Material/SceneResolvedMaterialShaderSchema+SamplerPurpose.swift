@@ -93,12 +93,18 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
                     || slot == tintSlot
                     || (slot == 0 && tintedImageSource)
                     || SceneAuthoredShaderTextureChannelAnalyzer
-                      .provesStraightColorUse(
+                      .provesDirectRGBUse(
                           samplerName: sampler.name,
                           vertex: vertex,
                           fragment: fragment
                       ) {
                 result[slot] = sampler.withSourceProvenPurpose(.straightAlbedo)
+            } else if slot > 0, sampler.defaultTexture == nil, sampler.materialKey != nil,
+                      sampler.channelUse == .unproven, permitsSourceChannelProjection(sampler),
+                      SceneAuthoredShaderTextureChannelAnalyzer.provesDirectRGBUse(
+                          samplerName: sampler.name, vertex: vertex, fragment: fragment, arithmetic: true
+                      ) {
+                result[slot] = sampler.withSourceProvenPurpose(.preservedChannels)
             } else if bindsImageLayerColor, sampler.defaultTexture == nil,
                sampler.formatKey == nil, sampler.readinessCombo == nil,
                sampler.mode == .regular, sampler.sourceProvenPurpose == nil,
@@ -291,13 +297,16 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
            sampler.formatKey == nil, sampler.readinessCombo == nil {
             return sampler.slot == 0 ? .straightAlbedo : .preservedChannels
         }
-        // An ordinary auxiliary asset read as a complete texel needs its
-        // authored channels, regardless of where the shader uses the value.
-        if sampler.slot > 0, sampler.channelUse == .wholeVector,
-           sampler.defaultTexture == nil, permitsOrdinarySourcePurpose(sampler) {
-            return .preservedChannels
+        // An untyped asset default supplies pixels, not a new channel interpretation.
+        guard sampler.slot > 0, permitsOrdinarySourcePurpose(sampler) else { return nil }
+        switch sampler.defaultTexture {
+        case nil: return sampler.channelUse == .wholeVector ? .preservedChannels : nil
+        case .asset where sampler.materialKey == nil && sampler.formatKey == nil
+                && sampler.readinessCombo == nil:
+            return sampler.channelUse == .wholeVector || sampler.channelUse == .redOnly
+                ? .preservedChannels : nil
+        default: return nil
         }
-        return nil
     }
 
     /// Stock shaders can declare their only albedo slot through the editor

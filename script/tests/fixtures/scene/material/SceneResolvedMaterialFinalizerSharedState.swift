@@ -348,6 +348,14 @@ final class SceneResolvedMaterialFinalizerFixture {
             "samplerSchema": [
                 "regularGraph": samplerPurposeToken(nil),
                 "regularAsset": samplerPurposeToken(nil, assetReference: true),
+                "auxiliaryRed": samplerPurposeToken(#"{"default":"art/plain"}"#,
+                    assetReference: true, auxiliaryRead: "texSample2D(g_Texture3, vec2(0.25)).x"),
+                "auxiliaryVector": samplerPurposeToken(#"{"default":"art/other"}"#,
+                    assetReference: true, assetPath: "art/other", auxiliaryRead: "texSample2D(g_Texture3, vec2(0.5))"),
+                "auxiliaryArithmetic": samplerPurposeToken(#"{"material":"coordinates"}"#,
+                    assetReference: true, auxiliaryRead: "texture2D(g_Texture3, vec2(0.5)).xyz * 16.0, 1.0"),
+                "auxiliaryRegistered": samplerPurposeToken(#"{"default":"util/noise"}"#,
+                    assetReference: true, auxiliaryRead: "texSample2D(g_Texture3, vec2(0.5)).r"),
                 "albedoAsset": samplerPurposeToken(
                     #"{"material":"albedo"}"#,
                     assetReference: true

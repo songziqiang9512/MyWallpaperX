@@ -215,7 +215,7 @@ nonisolated struct SceneRuntimeModelBuilder {
             runtimeDescriptor.layers.compactMap { layer in
                 let hasVolumetricConeConsumer = layer.spotLight?.castsVolumetrics == true
                     && layer.spotLight?.isSolid == true
-                let hasConsumer = layer.supportsDirectLayerColorConsumer
+                let hasConsumer = layer.supportsUserPropertyLayerColorConsumer
                     || layer.staticModelPath != nil
                     || hasVolumetricConeConsumer
                     || (layer.contentKind == "text"

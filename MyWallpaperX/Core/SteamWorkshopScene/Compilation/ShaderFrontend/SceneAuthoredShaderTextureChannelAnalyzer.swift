@@ -100,7 +100,7 @@ nonisolated enum SceneAuthoredShaderTextureChannelAnalyzer {
         let vertex = syntax(vertexSource, stage: .vertex)
         let fragment = syntax(fragmentSource, stage: .fragment)
         guard let vertex, let fragment else { return false }
-        return provesStraightColorUse(
+        return provesDirectRGBUse(
             samplerName: samplerName,
             vertex: vertex,
             fragment: fragment
@@ -111,10 +111,11 @@ nonisolated enum SceneAuthoredShaderTextureChannelAnalyzer {
     /// syntax.  Every sampler token must be the sampler argument of a direct
     /// two-dimensional sample in `main`, immediately projected to `.rgb` or
     /// `.xyz`; any other token occurrence is an alias/escape and fails closed.
-    static func provesStraightColorUse(
+    static func provesDirectRGBUse(
         samplerName: String,
         vertex: Unit,
-        fragment: Unit
+        fragment: Unit,
+        arithmetic: Bool = false
     ) -> Bool {
         guard fragment.declarations.contains(where: { declaration in
             declaration.storage == .uniform
@@ -131,7 +132,8 @@ nonisolated enum SceneAuthoredShaderTextureChannelAnalyzer {
 
         return fragmentUses.allSatisfy { index in
             main.bodyRange.contains(index)
-                && directStraightColorSample(
+                && directRGBSample(
+                    arithmetic: arithmetic,
                     samplerName: samplerName,
                     samplerIndex: index,
                     in: fragment
@@ -210,7 +212,8 @@ nonisolated enum SceneAuthoredShaderTextureChannelAnalyzer {
         }
     }
 
-    private static func directStraightColorSample(
+    private static func directRGBSample(
+        arithmetic: Bool,
         samplerName: String,
         samplerIndex: Int,
         in unit: Unit
@@ -247,11 +250,9 @@ nonisolated enum SceneAuthoredShaderTextureChannelAnalyzer {
         // projection/index or immediate arithmetic (for example `.rgb.a`,
         // `.rgb[0]`, or `.rgb * 2`) would turn this into a component/data
         // transform and is therefore not a straight-color lookup proof.
-        if close + 3 < tokens.count,
-           ![";", ")", ","].contains(tokens[close + 3].text) {
-            return false
-        }
-        return true
+        guard close + 3 < tokens.count else { return false }
+        let next = tokens[close + 3].text
+        return arithmetic ? ["*", "/", "+", "-"].contains(next) : [";", ")", ","].contains(next)
     }
 
 

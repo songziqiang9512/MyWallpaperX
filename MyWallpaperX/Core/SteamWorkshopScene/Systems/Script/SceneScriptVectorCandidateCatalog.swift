@@ -516,8 +516,9 @@ nonisolated extension SceneScriptVectorProgram {
         admittedLayerColorConsumerIDs: Set<Int>,
         namedTextureDependencyLayerIDs: Set<Int>
     ) -> SceneScriptVectorCandidate? {
+        let background = binding.targetKey == "backgroundcolor"
         guard binding.owner.kind == .object,
-              binding.targetKey == "color",
+              background || binding.targetKey == "color",
               binding.valueType == .string,
               let sourceValue = binding.authoredValue?.stringValue,
               let authored = vector3(sourceValue),
@@ -535,15 +536,16 @@ nonisolated extension SceneScriptVectorProgram {
             )
         guard validWrapper else { return nil }
         let target: SceneDynamicTarget
+        if background && (layer.contentKind != "text" || layer.textStyle?.opaqueBackground != true) { return nil }
         switch layer.contentKind {
         case "solid":
             target = .layer(layerID: layerID, field: .color)
         case "image":
-            guard layer.effects.isEmpty else { return nil }
+            guard layer.effects.isEmpty || layer.supportsUserPropertyImageSourceModulationConsumer else { return nil }
             target = .layer(layerID: layerID, field: .color)
         case "text":
             guard layer.text != nil, layer.textStyle != nil else { return nil }
-            target = .text(layerID: layerID, field: .color)
+            target = .text(layerID: layerID, field: background ? .backgroundColor : .color)
         case "spotLight":
             guard layer.spotLight != nil else { return nil }
             target = .layer(layerID: layerID, field: .color)
@@ -563,9 +565,9 @@ nonisolated extension SceneScriptVectorProgram {
               !namedTextureDependencyLayerIDs.contains(layerID),
               case nil = layer.utilityLayer,
               binding.targetPath == [
-                  .key("objects"), .index(objectIndex), .key("color"),
+                  .key("objects"), .index(objectIndex), .key(binding.targetKey),
               ],
-              let descriptorValue = layer.colorRGB,
+              let descriptorValue = background ? layer.textStyle?.backgroundColorRGB : layer.colorRGB,
               descriptorValue.count == 3,
               Float(authored.x).bitPattern == descriptorValue[0].bitPattern,
               Float(authored.y).bitPattern == descriptorValue[1].bitPattern,

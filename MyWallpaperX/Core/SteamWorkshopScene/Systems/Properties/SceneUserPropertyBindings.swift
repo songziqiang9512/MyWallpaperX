@@ -729,7 +729,8 @@ nonisolated struct SceneUserPropertyBindingParser {
            key(components[0]) == "objects", index(components[1]) != nil,
            let field = key(components[2]) {
             switch field {
-            case "alpha", "brightness", "fov": return .objectScalar
+            case "alpha": return .objectAlpha
+            case "brightness", "fov": return .objectScalar
             case "radius":
                 guard let light = (object["light"] as? String)?.localizedLowercase,
                       ["lpoint", "point", "ltube"].contains(light) else { return nil }
@@ -738,6 +739,7 @@ nonisolated struct SceneUserPropertyBindingParser {
             case "origin", "scale":
                 return object["camera"] == nil ? .objectTransform : .objectVector
             case "angles", "color": return .objectVector
+            case "backgroundcolor" where object["text"] != nil: return .objectVector
             case "visible": return .objectVisibility
             case "text": return .objectText
             default: return nil

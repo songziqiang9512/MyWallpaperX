@@ -146,7 +146,7 @@ enum SceneTextDescriptor {
         return Float(max(1, min(value, 1_024)))
     }
 }
-enum SceneDynamicTextField: Hashable { case content, font, pointSize, color, maxWidth }
+enum SceneDynamicTextField: Hashable { case content, font, pointSize, color, backgroundColor, maxWidth }
 enum SceneDynamicValue { case string(String), scalar(Double), vector3(Double,Double,Double) }
 enum SceneDynamicTarget: Hashable {
     enum LayerField: Hashable { case imageAlignment }
@@ -296,7 +296,7 @@ enum SceneTextTextureLoader {
     struct RasterizedTexture { let texture: MTLTexture; let renderSizeWH: [Float]; let centerOffsetY: Float; var rasterOffsetY: Float = 0; var sourceFont: String? = nil }
     static var producer: ControlledRasterProducer!
     static func makeDynamicTexture(for layer: SceneRenderDescriptor.Layer,content: String,
-        fontPath: String?,pointSize: Float,colorRGB: [Float],maxWidth: Float, horizontalAlignment: String?,
+        fontPath: String?,pointSize: Float,colorRGB: [Float],maxWidth: Float, horizontalAlignment: String?, backgroundColorRGB: [Float]?,
         resourceView: SceneResourceView?,preparedFont: String? = nil,device: MTLDevice,
         checkCancellation: (() throws -> Void)? = nil) throws -> RasterizedTexture? {
         try checkCancellation?()
@@ -578,7 +578,7 @@ enum SceneTextTextureLoader {
     struct RasterizedTexture { let texture: MTLTexture; let renderSizeWH: [Float]; let centerOffsetY: Float; var rasterOffsetY: Float = 0; var sourceFont: String? = nil }
     static let work = ControlledFontWork()
     static func makeDynamicTexture(for layer: SceneRenderDescriptor.Layer, content: String,
-        fontPath: String?, pointSize: Float, colorRGB: [Float], maxWidth: Float, horizontalAlignment: String?,
+        fontPath: String?, pointSize: Float, colorRGB: [Float], maxWidth: Float, horizontalAlignment: String?, backgroundColorRGB: [Float]?,
         resourceView: SceneResourceView?, preparedFont: String? = nil, device: MTLDevice,
         checkCancellation: (() throws -> Void)? = nil) throws -> RasterizedTexture? {
         try checkCancellation?()

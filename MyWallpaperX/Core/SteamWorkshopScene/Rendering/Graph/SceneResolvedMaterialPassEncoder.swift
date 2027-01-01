@@ -682,8 +682,13 @@ nonisolated final class SceneResolvedMaterialPassEncoder: @unchecked Sendable {
                 layout.attributes[2].offset = MemoryLayout<Bind>.offset(of: \.boneIndices)!
                 layout.attributes[3].format = .float4
                 layout.attributes[3].offset = MemoryLayout<Bind>.offset(of: \.normalizedWeights)!
-                for slot in [0, 2, 3] { layout.attributes[slot].bufferIndex = 1 }
-                layout.layouts[1].stride = MemoryLayout<Bind>.stride
+                typealias Surface = ScenePuppetAnimationEvaluator.SurfaceVertex
+                layout.attributes[4].format = .float3
+                layout.attributes[4].offset = MemoryLayout<Surface>.offset(of: \.basis.normal)!
+                layout.attributes[5].format = .float4
+                layout.attributes[5].offset = MemoryLayout<Surface>.offset(of: \.basis.tangent)!
+                for slot in [0, 2, 3, 4, 5] { layout.attributes[slot].bufferIndex = 1 }
+                layout.layouts[1].stride = MemoryLayout<Surface>.stride
             }
             descriptor.vertexDescriptor = layout
         }

@@ -36,6 +36,11 @@ nonisolated struct SceneMdlPuppetMesh {
         let sourcePartOrdinals: [Int]
     }
 
+    nonisolated struct TangentFrame {
+        let normal: SIMD3<Float>
+        let tangent: SIMD4<Float>
+    }
+    let tangentFrames: [TangentFrame]
     let version: String
     let vertexStride: Int
     let meshBlockOffset: Int
@@ -47,10 +52,12 @@ nonisolated struct SceneMdlPuppetMesh {
     var vertexDataOffset: Int { meshBlockOffset + SceneMdlPuppetMeshReader.meshHeaderSize }
 
     init(
+        tangentFrames: [TangentFrame] = [],
         version: String, vertexStride: Int, meshBlockOffset: Int,
         vertices: [Vertex], indices: [UInt16],
         drawParts: [DrawPart] = [], clipRecords: [ClipRecord] = []
     ) {
+        self.tangentFrames = tangentFrames
         self.version = version
         self.vertexStride = vertexStride
         self.meshBlockOffset = meshBlockOffset
@@ -239,9 +246,11 @@ nonisolated enum SceneMdlPuppetMeshReader {
         data: Data,
         meshBound: Int
     ) throws -> SceneMdlPuppetMesh {
-        let (vertices, indices) = try data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+        let (vertices, indices, frames) = try data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
             var vertices: [SceneMdlPuppetMesh.Vertex] = []
             vertices.reserveCapacity(block.vertexCount)
+            var frames: [SceneMdlPuppetMesh.TangentFrame] = []
+            if block.stride == 80 { frames.reserveCapacity(block.vertexCount) }
             let uvOffset = block.stride - 8
             for index in 0 ..< block.vertexCount {
                 let base = block.vertexBytesOffset + index * block.stride
@@ -262,13 +271,18 @@ nonisolated enum SceneMdlPuppetMeshReader {
                     throw SceneMdlPuppetMeshReadError.vertexDataOutOfRange(vertexIndex: index)
                 }
                 vertices.append(.init(x: x, y: y, z: z, u: u, v: v))
+                if block.stride == 80 {
+                    let n = bytes.loadUnaligned(fromByteOffset: base + 12, as: SIMD4<Float>.self)
+                    let t = bytes.loadUnaligned(fromByteOffset: base + 24, as: SIMD4<Float>.self)
+                    frames.append(.init(normal: SIMD3(n.x, n.y, n.z), tangent: t))
+                }
             }
             var indices: [UInt16] = []
             indices.reserveCapacity(block.indexCount)
             for index in 0 ..< block.indexCount {
                 indices.append(readUInt16(bytes, at: block.indexBytesOffset + index * 2))
             }
-            return (vertices, indices)
+            return (vertices, indices, frames)
         }
         let metadata = try readClippingMetadata(
             data: data, magic: magic,
@@ -276,6 +290,7 @@ nonisolated enum SceneMdlPuppetMeshReader {
             bound: meshBound, vertexCount: block.vertexCount, indexCount: block.indexCount
         )
         return SceneMdlPuppetMesh(
+            tangentFrames: frames,
             version: magic,
             vertexStride: block.stride,
             meshBlockOffset: block.offset,
