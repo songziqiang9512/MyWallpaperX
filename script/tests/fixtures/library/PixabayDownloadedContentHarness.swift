@@ -158,6 +158,15 @@ typealias ImportedVideoPlaybackSubmission = @MainActor (WallpaperReference, URL,
             && duplicate.entry(id: sourceRow.id, requiringAvailability: true) == sourceRow
             && duplicate.availableIDs == [sourceRow.id]
             && duplicate.entry(id: -1) == nil
+        var summaryRow = sourceRow
+        summaryRow.duration = nil
+        summaryRow.displaySize = nil
+        let size = summaryRow.fileSizeString!
+        checks["unknownDurationHasNoBlankSeparator"] = summaryRow.metaLine == size && summaryRow.durationText == nil
+        summaryRow.duration = 121
+        summaryRow.displaySize = CGSize(width: 8, height: 4)
+        checks["formattedDurationAppearsOnceBetweenSizeAndResolution"] = summaryRow.metaLine == "\(size)  2m1s  8×4"
+            && summaryRow.durationText == "2m1s"
         var snapshot = duplicate
         snapshot.update(entries: [unavailable], completedScan: false, status: nil)
         let snapshotReady = WallpaperSourceScanStatus(phase: .ready(warnings: []), hasSuccessfulScan: true)

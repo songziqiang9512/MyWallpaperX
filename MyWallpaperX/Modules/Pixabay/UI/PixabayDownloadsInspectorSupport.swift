@@ -20,7 +20,7 @@ struct PixabayDownloadsInspectorSnapshot {
 
     @MainActor static func load(itemID: Int, service: PixabayService? = nil) -> PixabayDownloadsInspectorSnapshot? {
         let service = service ?? .shared
-        guard let entry = service.downloadedContent.entries.first(where: { $0.id == itemID }),
+        guard let entry = service.downloadedContent.entry(id: itemID),
               entry.isAvailable else { return nil }
         return .init(entry: entry)
     }
@@ -35,7 +35,7 @@ struct PixabayDownloadsInspectorSnapshot {
         title = url.lastPathComponent
         fileExtension = url.pathExtension.uppercased()
         fileSizeText = ByteCountFormatter.string(fromByteCount: Int64(entry.fileSize), countStyle: .file)
-        durationText = entry.duration.map(PixabayDownloadedAssetMetadata.formatDuration)
+        durationText = entry.durationText
         resolutionText = entry.resolutionString
         creationDateText = entry.creationDate.map(formatter.string(from:))
         platformText = "Pixabay"

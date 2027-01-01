@@ -17,7 +17,7 @@ nonisolated struct PixabayDownloadedEntry: Equatable, Sendable {
     var isAvailable = true
 
     var displayTitle: String { localURL.lastPathComponent }
-    var durationString: String { duration.map(PixabayDownloadedAssetMetadata.formatDuration) ?? "" }
+    var durationText: String? { duration.map(PixabayDownloadedAssetMetadata.formatDuration) }
     var resolutionString: String? { displaySize.map { "\(Int($0.width))×\(Int($0.height))" } }
     var fileSizeString: String? {
         guard fileSize > 0 else { return nil }
@@ -28,7 +28,7 @@ nonisolated struct PixabayDownloadedEntry: Equatable, Sendable {
         return String(format: "%.2fMB", mb)
     }
     var metaLine: String {
-        [fileSizeString, durationString.isEmpty ? nil : durationString, resolutionString]
+        [fileSizeString, durationText, resolutionString]
             .compactMap { $0 }.joined(separator: "  ")
     }
 }

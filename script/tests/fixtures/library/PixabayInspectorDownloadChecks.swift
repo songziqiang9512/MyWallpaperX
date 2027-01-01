@@ -14,9 +14,15 @@ struct PixabayDownloadedEntry: Equatable {
     var creationDate: Date? = nil
     var modificationDate: Date? = nil
     var displayTitle: String { localURL.lastPathComponent }
-    var metaLine: String { [duration.map(PixabayDownloadedAssetMetadata.formatDuration), resolutionString].compactMap { $0 }.joined(separator: "  ") }
+    var durationText: String? { duration.map(PixabayDownloadedAssetMetadata.formatDuration) }
+    var metaLine: String { [durationText, resolutionString].compactMap { $0 }.joined(separator: "  ") }
 }
-struct PixabayDownloadedContentSnapshot { var entries: [PixabayDownloadedEntry] = [] }
+struct PixabayDownloadedContentSnapshot {
+    var entries: [PixabayDownloadedEntry] = []
+    func entry(id: Int, requiringAvailability: Bool = false) -> PixabayDownloadedEntry? {
+        entries.first { $0.id == id && (!requiringAvailability || $0.isAvailable) }
+    }
+}
 final class PixabayService {
     static let shared = PixabayService()
     var downloadedContent = PixabayDownloadedContentSnapshot()
@@ -176,6 +182,14 @@ func appModalHostWindow() -> NSWindow? { nil }
         let missingFields = labels(in: missingSubtitleFacts)
         precondition(missingFields.contains(localSize)
             && !missingFields.contains(where: { $0.hasPrefix(localSize + "  ·  ") }))
+        pixabay.downloadedContent.entries += [
+            .init(id: 75, localURL: URL(fileURLWithPath: "/fixture/missing.mp4"), isAvailable: false),
+            .init(id: 75, localURL: URL(fileURLWithPath: "/fixture/available.mp4")),
+        ]
+        let duplicate = PixabayDownloadsInspectorView(itemID: 75, service: pixabay)
+        precondition(!labels(in: duplicate).contains("available.mp4"), "initial detail uses the first record")
+        window.contentView = duplicate
+        precondition(labels(in: duplicate).contains("available.mp4"), "mount refresh uses the first available record")
         pixabay.downloadingIDs.remove(71)
         observeInspectorAlert = { alert, _, respond in
             precondition(alert.buttons.first?.title == String(localized: "Replace Download"))

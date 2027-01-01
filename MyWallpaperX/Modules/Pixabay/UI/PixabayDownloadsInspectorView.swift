@@ -92,7 +92,7 @@ final class PixabayDownloadsInspectorView: NSView {
     }
 
     private func refreshSnapshotIfNeeded(remoteItem suppliedItem: PixabayVideoItem? = nil) {
-        let entry = service.downloadedContent.entries.first { $0.id == itemID && $0.isAvailable }
+        let entry = service.downloadedContent.entry(id: itemID, requiringAvailability: true)
         let nextRemote = suppliedItem ?? remoteItem
         guard entry != snapshot?.entry || nextRemote != remoteItem else { return }
         let previous = snapshot?.entry
